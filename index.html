@@ -3,146 +3,173 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WASL</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WASL - تواصل</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#0b1020;--panel:#151d31;--text:#f5f7ff;--muted:#9ba8c2;--accent:#6c63ff;--border:#29334b}
+:root{--bg:#0b1020;--panel:#151d31;--text:#f5f7ff;--muted:#9ba8c2;--accent:#7167ff;--border:#29334b}
 body.light{--bg:#f3f5fb;--panel:#fff;--text:#182033;--muted:#667085;--border:#e1e5ef}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px;transition:.2s}
-.card{width:100%;max-width:420px;background:var(--panel);padding:28px;border:1px solid var(--border);border-radius:22px;box-shadow:0 15px 45px #0002}
-.logo{text-align:center;font-size:38px;font-weight:900;color:var(--accent);letter-spacing:2px}
-.sub{text-align:center;color:var(--muted);margin:8px 0 25px}
-.tools{display:flex;justify-content:center;gap:10px;margin-bottom:20px}
-button{cursor:pointer;border:0;border-radius:10px;padding:12px 16px;font-weight:bold}
-.tools button,.switch{background:var(--border);color:var(--text)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 16px;font-weight:bold}
+header{background:var(--panel);border-bottom:1px solid var(--border);padding:15px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{font-size:27px;font-weight:900;color:var(--accent);letter-spacing:2px}
+.actions{display:flex;gap:8px}
+.actions button{background:var(--border);color:var(--text)}
+.container{max-width:700px;margin:28px auto;padding:0 15px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:17px;padding:20px;margin-bottom:18px}
+h2{margin-top:0}
+input,textarea{width:100%;padding:13px;margin:8px 0 15px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:16px}
+textarea{min-height:110px;resize:vertical}
+label{color:var(--muted);font-size:14px}
+.primary{background:var(--accent);color:white}
+.secondary{background:var(--border);color:var(--text)}
+.danger{background:#a83245;color:white}
 .tabs{display:flex;background:var(--bg);padding:5px;border-radius:12px;margin-bottom:20px}
 .tabs button{flex:1;background:transparent;color:var(--muted)}
 .tabs button.active{background:var(--accent);color:white}
-input{width:100%;padding:14px;margin:7px 0 14px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:16px;outline:none}
-input:focus{border-color:var(--accent)}
-label{font-size:14px;color:var(--muted)}
-.main{width:100%;background:var(--accent);color:white;font-size:16px;margin-top:8px}
-#message{font-size:14px;line-height:1.7;text-align:center;margin-top:15px;color:var(--muted)}
-.hidden{display:none}
-.welcome{text-align:center}
-.welcome h2{margin-top:20px}
+.hidden{display:none!important}
+.post-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.author{font-weight:bold}
+.date{font-size:12px;color:var(--muted)}
+.post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+#message{color:var(--muted);text-align:center;line-height:1.7;margin:12px 0}
+#posts{margin-top:20px}
+.empty{text-align:center;color:var(--muted);padding:25px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="logo">WASL</div>
-  <p class="sub" id="subtitle">منصتك للتواصل والتواصل مع العالم</p>
 
-  <div class="tools">
-    <button onclick="toggleLanguage()" id="langBtn">English</button>
-    <button onclick="toggleTheme()" id="themeBtn">☀️</button>
+<header>
+  <div class="logo">WASL</div>
+  <div class="actions">
+    <button class="secondary" onclick="toggleLanguage()" id="langBtn">English</button>
+    <button class="secondary" onclick="toggleTheme()" id="themeBtn">☀️</button>
+    <button class="danger hidden" id="logoutBtn" onclick="logout()">خروج</button>
+  </div>
+</header>
+
+<main class="container">
+
+<section id="authArea" class="card">
+  <h2 class="logo" style="text-align:center">WASL</h2>
+  <p id="subtitle" style="text-align:center;color:var(--muted)">منصتك للتواصل مع العالم</p>
+
+  <div class="tabs">
+    <button id="loginTab" class="active" onclick="showMode('login')">دخول</button>
+    <button id="signupTab" onclick="showMode('signup')">إنشاء حساب</button>
   </div>
 
-  <div id="authArea">
-    <div class="tabs">
-      <button id="loginTab" class="active" onclick="showMode('login')">تسجيل الدخول</button>
-      <button id="signupTab" onclick="showMode('signup')">إنشاء حساب</button>
+  <form id="authForm">
+    <div id="nameBox" class="hidden">
+      <label id="nameLabel">الاسم الكامل</label>
+      <input id="fullName" type="text">
     </div>
+    <label id="emailLabel">البريد الإلكتروني</label>
+    <input id="email" type="email" required>
+    <label id="passwordLabel">كلمة المرور</label>
+    <input id="password" type="password" minlength="6" required>
+    <button class="primary" style="width:100%" id="submitBtn">دخول</button>
+  </form>
+</section>
 
-    <form id="authForm">
-      <div id="nameBox" class="hidden">
-        <label id="nameLabel">الاسم الكامل</label>
-        <input id="fullName" type="text" autocomplete="name">
-      </div>
+<section id="homeArea" class="hidden">
+  <div class="card">
+    <h2 id="welcomeTitle">أهلاً بك في WASL</h2>
+    <p id="userEmail" style="color:var(--muted)"></p>
+  </div>
 
-      <label id="emailLabel">البريد الإلكتروني</label>
-      <input id="email" type="email" required autocomplete="email">
-
-      <label id="passwordLabel">كلمة المرور</label>
-      <input id="password" type="password" required minlength="6" autocomplete="current-password">
-
-      <button class="main" id="submitBtn" type="submit">دخول</button>
+  <div class="card">
+    <h2 id="writeTitle">شنو عندك جديد؟</h2>
+    <form id="postForm">
+      <textarea id="postText" maxlength="3000" required placeholder="اكتب منشورك هنا..."></textarea>
+      <button class="primary" id="publishBtn" type="submit">نشر المنشور</button>
     </form>
   </div>
 
-  <div id="homeArea" class="hidden welcome">
-    <h2 id="welcomeTitle">أهلاً بك في WASL</h2>
-    <p id="userEmail"></p>
-    <button class="main" onclick="logout()" id="logoutBtn">تسجيل الخروج</button>
-  </div>
-
+  <h2 id="feedTitle">آخر المنشورات</h2>
   <div id="message" role="status"></div>
-</div>
+  <div id="posts"></div>
+</section>
+
+<footer>WASL © 2026</footer>
+</main>
 
 <script>
 const SUPABASE_URL = 'https://hcpcdfwojirtreydbdsb.supabase.co';
+
+// ضع هنا نفس Publishable key الموجود في نسختك السابقة
 const SUPABASE_KEY = 'sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT';
 
-const client = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+const client = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
+let currentUser = null;
 let mode = 'login';
 let lang = 'ar';
 
 const words = {
  ar:{
   subtitle:'منصتك للتواصل مع العالم',
-  login:'تسجيل الدخول',signup:'إنشاء حساب',
-  name:'الاسم الكامل',email:'البريد الإلكتروني',
-  password:'كلمة المرور',enter:'دخول',create:'إنشاء حساب',
-  welcome:'أهلاً بك في WASL',logout:'تسجيل الخروج',
-  empty:'يرجى ملء جميع الحقول.',
-  created:'تم إنشاء الحساب! افحص بريدك الإلكتروني لتأكيد الحساب.',
-  logged:'تم تسجيل الدخول بنجاح.',
-  out:'تم تسجيل الخروج.',
-  error:'حدث خطأ: ',loading:'يرجى الانتظار...',
-  profile:'تعذر حفظ الملف الشخصي: '
+  login:'دخول',signup:'إنشاء حساب',name:'الاسم الكامل',
+  email:'البريد الإلكتروني',password:'كلمة المرور',
+  welcome:'أهلاً بك في WASL',write:'شنو عندك جديد؟',
+  placeholder:'اكتب منشورك هنا...',publish:'نشر المنشور',
+  feed:'آخر المنشورات',logout:'خروج',
+  loading:'يرجى الانتظار...',created:'تم إنشاء الحساب! افحص بريدك لتأكيد الحساب.',
+  logged:'تم تسجيل الدخول بنجاح.',published:'تم نشر المنشور بنجاح.',
+  deleted:'تم حذف المنشور.',empty:'لا توجد منشورات حتى الآن.',
+  error:'حدث خطأ: ',delete:'حذف',unknown:'عضو في WASL',
+  confirm:'هل تريد حذف هذا المنشور؟'
  },
  en:{
   subtitle:'Your platform to connect with the world',
-  login:'Login',signup:'Create account',
-  name:'Full name',email:'Email address',
-  password:'Password',enter:'Login',create:'Create account',
-  welcome:'Welcome to WASL',logout:'Log out',
-  empty:'Please fill in all fields.',
-  created:'Account created! Check your email to confirm your account.',
-  logged:'Logged in successfully.',
-  out:'Logged out.',
-  error:'Error: ',loading:'Please wait...',
-  profile:'Could not save profile: '
+  login:'Login',signup:'Create account',name:'Full name',
+  email:'Email address',password:'Password',
+  welcome:'Welcome to WASL',write:'What is new?',
+  placeholder:'Write your post here...',publish:'Publish post',
+  feed:'Latest posts',logout:'Log out',
+  loading:'Please wait...',created:'Account created! Check your email to confirm.',
+  logged:'Logged in successfully.',published:'Post published.',
+  deleted:'Post deleted.',empty:'No posts yet.',
+  error:'Error: ',delete:'Delete',unknown:'WASL member',
+  confirm:'Delete this post?'
  }
 };
 
-function say(msg){document.getElementById('message').textContent=msg}
-
-function showMode(m){
- mode=m;
- document.getElementById('nameBox').classList.toggle('hidden',m!=='signup');
- document.getElementById('loginTab').classList.toggle('active',m==='login');
- document.getElementById('signupTab').classList.toggle('active',m==='signup');
- document.getElementById('submitBtn').textContent=words[lang][m==='login'?'enter':'create'];
- document.getElementById('password').autocomplete=m==='login'?'current-password':'new-password';
- say('');
+function say(message){
+ document.getElementById('message').textContent=message;
 }
 
-function updateLanguage(){
- const w=words[lang];
- document.documentElement.lang=lang;
- document.documentElement.dir=lang==='ar'?'rtl':'ltr';
- document.getElementById('subtitle').textContent=w.subtitle;
- document.getElementById('loginTab').textContent=w.login;
- document.getElementById('signupTab').textContent=w.signup;
- document.getElementById('nameLabel').textContent=w.name;
- document.getElementById('emailLabel').textContent=w.email;
- document.getElementById('passwordLabel').textContent=w.password;
- document.getElementById('welcomeTitle').textContent=w.welcome;
- document.getElementById('logoutBtn').textContent=w.logout;
- document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
- showMode(mode);
+function showMode(value){
+ mode=value;
+ document.getElementById('nameBox').classList.toggle('hidden',value!=='signup');
+ document.getElementById('loginTab').classList.toggle('active',value==='login');
+ document.getElementById('signupTab').classList.toggle('active',value==='signup');
+ document.getElementById('submitBtn').textContent=words[lang][value==='login'?'login':'signup'];
+ say('');
 }
 
 function toggleLanguage(){
  lang=lang==='ar'?'en':'ar';
- updateLanguage();
+ document.documentElement.lang=lang;
+ document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+ const w=words[lang];
+ document.getElementById('subtitle').textContent=w.subtitle;
+ document.getElementById('nameLabel').textContent=w.name;
+ document.getElementById('emailLabel').textContent=w.email;
+ document.getElementById('passwordLabel').textContent=w.password;
+ document.getElementById('welcomeTitle').textContent=w.welcome;
+ document.getElementById('writeTitle').textContent=w.write;
+ document.getElementById('postText').placeholder=w.placeholder;
+ document.getElementById('publishBtn').textContent=w.publish;
+ document.getElementById('feedTitle').textContent=w.feed;
+ document.getElementById('logoutBtn').textContent=w.logout;
+ document.getElementById('loginTab').textContent=w.login;
+ document.getElementById('signupTab').textContent=w.signup;
+ document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
+ showMode(mode);
+ if(currentUser) loadPosts();
 }
 
 function toggleTheme(){
@@ -151,25 +178,30 @@ function toggleTheme(){
  document.body.classList.contains('light')?'🌙':'☀️';
 }
 
-async function showUser(user){
- document.getElementById('authArea').classList.add('hidden');
- document.getElementById('homeArea').classList.remove('hidden');
- document.getElementById('userEmail').textContent=user.email||'';
- document.getElementById('welcomeTitle').textContent=
- words[lang].welcome;
+async function saveProfile(user,name){
+ const {error}=await client.from('profiles').upsert({
+  id:user.id,
+  full_name:name || user.user_metadata?.full_name || ''
+ });
+ if(error) console.warn('Profile:',error.message);
 }
 
-document.getElementById('authForm').addEventListener('submit',async(e)=>{
+async function showHome(user){
+ currentUser=user;
+ document.getElementById('authArea').classList.add('hidden');
+ document.getElementById('homeArea').classList.remove('hidden');
+ document.getElementById('logoutBtn').classList.remove('hidden');
+ document.getElementById('userEmail').textContent=user.email||'';
+ document.getElementById('welcomeTitle').textContent=words[lang].welcome;
+ await loadPosts();
+}
+
+document.getElementById('authForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const email=document.getElementById('email').value.trim();
  const password=document.getElementById('password').value;
- const fullName=document.getElementById('fullName').value.trim();
+ const name=document.getElementById('fullName').value.trim();
  const btn=document.getElementById('submitBtn');
-
- if(!email||!password||(mode==='signup'&&!fullName)){
-  say(words[lang].empty);return;
- }
-
  btn.disabled=true;
  say(words[lang].loading);
 
@@ -177,57 +209,169 @@ document.getElementById('authForm').addEventListener('submit',async(e)=>{
   if(mode==='signup'){
    const {data,error}=await client.auth.signUp({
     email,password,
-    options:{data:{full_name:fullName}}
+    options:{data:{full_name:name}}
    });
    if(error)throw error;
-
    if(data.session){
-    await saveProfile(data.user,fullName);
-    await showUser(data.user);
+    await saveProfile(data.user,name);
+    await showHome(data.user);
    }else{
     say(words[lang].created);
    }
   }else{
-   const {data,error}=await client.auth.signInWithPassword({
-    email,password
-   });
+   const {data,error}=await client.auth.signInWithPassword({email,password});
    if(error)throw error;
-
-   await saveProfile(data.user,data.user.user_metadata?.full_name||'');
-   await showUser(data.user);
+   await saveProfile(data.user,data.user.user_metadata?.full_name);
+   await showHome(data.user);
    say(words[lang].logged);
   }
  }catch(error){
   say(words[lang].error+error.message);
  }finally{
   btn.disabled=false;
-  btn.textContent=words[lang][mode==='login'?'enter':'create'];
+  btn.textContent=words[lang][mode==='login'?'login':'signup'];
  }
 });
 
-async function saveProfile(user,fullName){
- const {error}=await client.from('profiles').upsert({
-  id:user.id,
-  full_name:fullName
+document.getElementById('postForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!currentUser)return;
+ const field=document.getElementById('postText');
+ const content=field.value.trim();
+ if(!content)return;
+
+ const btn=document.getElementById('publishBtn');
+ btn.disabled=true;
+ say(words[lang].loading);
+
+ try{
+  const {error}=await client.from('posts').insert({
+   user_id:currentUser.id,
+   content:content
+  });
+  if(error)throw error;
+  field.value='';
+  say(words[lang].published);
+  await loadPosts();
+ }catch(error){
+  say(words[lang].error+error.message);
+ }finally{
+  btn.disabled=false;
+ }
+});
+
+async function loadPosts(){
+ const area=document.getElementById('posts');
+ area.replaceChildren();
+
+ const {data:posts,error}=await client
+  .from('posts')
+  .select('id,user_id,content,created_at')
+  .order('created_at',{ascending:false})
+  .limit(50);
+
+ if(error){
+  say(words[lang].error+error.message);
+  return;
+ }
+
+ if(!posts || posts.length===0){
+  const empty=document.createElement('div');
+  empty.className='card empty';
+  empty.textContent=words[lang].empty;
+  area.appendChild(empty);
+  return;
+ }
+
+ const ids=[...new Set(posts.map(p=>p.user_id).filter(Boolean))];
+ let profiles={};
+
+ if(ids.length){
+  const {data,error:profileError}=await client
+   .from('profiles')
+   .select('id,full_name')
+   .in('id',ids);
+  if(!profileError){
+   (data||[]).forEach(p=>profiles[p.id]=p.full_name);
+  }
+ }
+
+ posts.forEach(post=>{
+  const card=document.createElement('article');
+  card.className='card';
+
+  const head=document.createElement('div');
+  head.className='post-head';
+
+  const author=document.createElement('span');
+  author.className='author';
+  author.textContent=profiles[post.user_id] || words[lang].unknown;
+
+  const date=document.createElement('span');
+  date.className='date';
+  date.textContent=new Date(post.created_at).toLocaleString(
+   lang==='ar'?'ar':'en'
+  );
+
+  head.append(author,date);
+  card.appendChild(head);
+
+  const content=document.createElement('div');
+  content.className='post-content';
+  content.textContent=post.content;
+  card.appendChild(content);
+
+  if(post.user_id===currentUser?.id){
+   const del=document.createElement('button');
+   del.className='danger';
+   del.style.marginTop='15px';
+   del.textContent=words[lang].delete;
+   del.onclick=()=>deletePost(post.id);
+   card.appendChild(del);
+  }
+
+  area.appendChild(card);
  });
- if(error)throw new Error(words[lang].profile+error.message);
+}
+
+async function deletePost(id){
+ if(!confirm(words[lang].confirm))return;
+ const {error}=await client.from('posts').delete().eq('id',id);
+ if(error){
+  say(words[lang].error+error.message);
+  return;
+ }
+ say(words[lang].deleted);
+ await loadPosts();
 }
 
 async function logout(){
  const {error}=await client.auth.signOut();
  if(error){say(words[lang].error+error.message);return;}
+ currentUser=null;
  document.getElementById('homeArea').classList.add('hidden');
  document.getElementById('authArea').classList.remove('hidden');
+ document.getElementById('logoutBtn').classList.add('hidden');
  document.getElementById('authForm').reset();
- say(words[lang].out);
  showMode('login');
 }
 
 async function start(){
- const {data}=await client.auth.getSession();
- if(data.session)await showUser(data.session.user);
+ const {data,error}=await client.auth.getSession();
+ if(error){say(words[lang].error+error.message);return;}
+ if(data.session)await showHome(data.session.user);
 }
-updateLanguage();
+
+client.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'){
+  currentUser=null;
+  document.getElementById('homeArea').classList.add('hidden');
+  document.getElementById('authArea').classList.remove('hidden');
+  document.getElementById('logoutBtn').classList.add('hidden');
+ }
+});
+
+showMode('login');
 start();
 </script>
 </body>
