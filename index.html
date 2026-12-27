@@ -1,378 +1,73 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WASL - تواصل</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101713"><title>WASL | وصل</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#0b1020;--panel:#151d31;--text:#f5f7ff;--muted:#9ba8c2;--accent:#7167ff;--border:#29334b}
-body.light{--bg:#f3f5fb;--panel:#fff;--text:#182033;--muted:#667085;--border:#e1e5ef}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
-button{cursor:pointer;border:0;border-radius:10px;padding:11px 16px;font-weight:bold}
-header{background:var(--panel);border-bottom:1px solid var(--border);padding:15px 5%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.logo{font-size:27px;font-weight:900;color:var(--accent);letter-spacing:2px}
-.actions{display:flex;gap:8px}
-.actions button{background:var(--border);color:var(--text)}
-.container{max-width:700px;margin:28px auto;padding:0 15px}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:17px;padding:20px;margin-bottom:18px}
-h2{margin-top:0}
-input,textarea{width:100%;padding:13px;margin:8px 0 15px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:16px}
-textarea{min-height:110px;resize:vertical}
-label{color:var(--muted);font-size:14px}
-.primary{background:var(--accent);color:white}
-.secondary{background:var(--border);color:var(--text)}
-.danger{background:#a83245;color:white}
-.tabs{display:flex;background:var(--bg);padding:5px;border-radius:12px;margin-bottom:20px}
-.tabs button{flex:1;background:transparent;color:var(--muted)}
-.tabs button.active{background:var(--accent);color:white}
-.hidden{display:none!important}
-.post-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.author{font-weight:bold}
-.date{font-size:12px;color:var(--muted)}
-.post-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
-#message{color:var(--muted);text-align:center;line-height:1.7;margin:12px 0}
-#posts{margin-top:20px}
-.empty{text-align:center;color:var(--muted);padding:25px}
-footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
-</style>
-</head>
+:root{--bg:#101713;--panel:#19231d;--card:#202d25;--text:#f4f7f3;--muted:#a7b5aa;--accent:#b8f36b;--line:#34443a;--danger:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}body.light{--bg:#f4f7f2;--panel:#fff;--card:#edf3e9;--text:#172219;--muted:#617064;--line:#d5dfd4}
+header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:4;padding:13px 4%;display:flex;align-items:center;justify-content:space-between}
+.logo{font-weight:900;font-size:25px;letter-spacing:1px}.logo span{color:var(--accent)}button,.btn{border:0;border-radius:13px;padding:11px 15px;background:var(--accent);color:#172114;font-weight:800;cursor:pointer}button.secondary{background:var(--card);color:var(--text);border:1px solid var(--line)}button.danger{background:#512c2c;color:#fff}
+main{max-width:1050px;margin:auto;padding:22px 16px 90px}.hero{padding:27px;border-radius:24px;background:linear-gradient(135deg,#24382b,#17221b);border:1px solid #405344}.hero h1{font-size:clamp(28px,6vw,46px);margin:0 0 8px}.hero p{color:#d1dfd2;max-width:650px;line-height:1.8}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}.muted{color:var(--muted)}.section{margin-top:28px}.section h2{margin-bottom:8px}.food{display:flex;gap:12px;align-items:center}.food .emoji{font-size:35px;background:var(--card);border-radius:14px;padding:10px}.price{color:var(--accent);font-weight:900}.field{width:100%;padding:12px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;margin:6px 0 12px}label{font-size:14px;color:var(--muted)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.hidden{display:none!important}.pill{font-size:12px;background:var(--card);padding:5px 9px;border-radius:20px;color:var(--muted)}.cartbar{position:fixed;bottom:12px;left:12px;right:12px;max-width:700px;margin:auto;background:var(--accent);color:#172114;padding:13px 17px;border-radius:16px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 8px 30px #0005;z-index:5}.notice{padding:12px;border-radius:12px;background:var(--card);color:var(--muted);line-height:1.7}.order{border-right:4px solid var(--accent)}footer{text-align:center;color:var(--muted);padding:25px;font-size:12px}
+</style></head>
 <body>
-
-<header>
-  <div class="logo">WASL</div>
-  <div class="actions">
-    <button class="secondary" onclick="toggleLanguage()" id="langBtn">English</button>
-    <button class="secondary" onclick="toggleTheme()" id="themeBtn">☀️</button>
-    <button class="danger hidden" id="logoutBtn" onclick="logout()">خروج</button>
-  </div>
-</header>
-
-<main class="container">
-
-<section id="authArea" class="card">
-  <h2 class="logo" style="text-align:center">WASL</h2>
-  <p id="subtitle" style="text-align:center;color:var(--muted)">منصتك للتواصل مع العالم</p>
-
-  <div class="tabs">
-    <button id="loginTab" class="active" onclick="showMode('login')">دخول</button>
-    <button id="signupTab" onclick="showMode('signup')">إنشاء حساب</button>
-  </div>
-
-  <form id="authForm">
-    <div id="nameBox" class="hidden">
-      <label id="nameLabel">الاسم الكامل</label>
-      <input id="fullName" type="text">
-    </div>
-    <label id="emailLabel">البريد الإلكتروني</label>
-    <input id="email" type="email" required>
-    <label id="passwordLabel">كلمة المرور</label>
-    <input id="password" type="password" minlength="6" required>
-    <button class="primary" style="width:100%" id="submitBtn">دخول</button>
-  </form>
+<header><div class="logo">WASL<span>.</span> <small style="font-size:12px;color:var(--muted)">وصل</small></div><div class="row"><button class="secondary" onclick="toggleTheme()">◐</button><button class="secondary" onclick="showAdmin()">إدارة المطعم</button></div></header>
+<main>
+<section id="customer">
+<div class="hero"><span class="pill">منيو رقمي • طلب عبر QR</span><h1 id="restaurantName">مطعم وصل التجريبي</h1><p>أهلاً بيك! اختار وجبتك واطلب مباشرة من طاولتك. بدون انتظار وبدون قوائم ورقية.</p><div class="row"><span class="pill">📍 بغداد</span><span class="pill">💵 الأسعار بالدينار العراقي</span><span class="pill">🟢 مفتوح تجريبياً</span></div></div>
+<div class="section"><h2>الأقسام</h2><div class="tabs" id="categories"></div></div>
+<div class="section"><div class="row" style="justify-content:space-between"><h2>قائمة الطعام</h2><input id="search" class="field" style="max-width:230px;margin:0" placeholder="ابحث عن وجبة..." oninput="renderMenu()"></div><div class="grid" id="menu"></div></div>
 </section>
-
-<section id="homeArea" class="hidden">
-  <div class="card">
-    <h2 id="welcomeTitle">أهلاً بك في WASL</h2>
-    <p id="userEmail" style="color:var(--muted)"></p>
-  </div>
-
-  <div class="card">
-    <h2 id="writeTitle">شنو عندك جديد؟</h2>
-    <form id="postForm">
-      <textarea id="postText" maxlength="3000" required placeholder="اكتب منشورك هنا..."></textarea>
-      <button class="primary" id="publishBtn" type="submit">نشر المنشور</button>
-    </form>
-  </div>
-
-  <h2 id="feedTitle">آخر المنشورات</h2>
-  <div id="message" role="status"></div>
-  <div id="posts"></div>
-</section>
-
-<footer>WASL © 2026</footer>
+<section id="admin" class="hidden">
+<div class="hero"><span class="pill">لوحة تحكم المطعم</span><h1>إدارة WASL</h1><p>تابع الطلبات، حدّث المنيو، وجهّز طلبات الزبائن.</p></div>
+<div class="tabs"><button onclick="adminTab('orders')">الطلبات</button><button class="secondary" onclick="adminTab('menu')">إدارة المنيو</button><button class="secondary" onclick="adminTab('settings')">إعدادات المطعم</button><button class="secondary" onclick="showCustomer()">عرض المنيو</button></div>
+<div id="adminContent"></div></section>
 </main>
-
+<div id="cartbar" class="cartbar hidden"><strong id="cartSummary">0 عناصر</strong><button onclick="checkout()">إرسال الطلب</button></div>
+<footer>WASL © 2026 — منصة عراقية للمطاعم والمقاهي</footer>
 <script>
-const SUPABASE_URL = 'https://hcpcdfwojirtreydbdsb.supabase.co';
-
-// ضع هنا نفس Publishable key الموجود في نسختك السابقة
-const SUPABASE_KEY = 'sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT';
-
-const client = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
-let currentUser = null;
-let mode = 'login';
-let lang = 'ar';
-
-const words = {
- ar:{
-  subtitle:'منصتك للتواصل مع العالم',
-  login:'دخول',signup:'إنشاء حساب',name:'الاسم الكامل',
-  email:'البريد الإلكتروني',password:'كلمة المرور',
-  welcome:'أهلاً بك في WASL',write:'شنو عندك جديد؟',
-  placeholder:'اكتب منشورك هنا...',publish:'نشر المنشور',
-  feed:'آخر المنشورات',logout:'خروج',
-  loading:'يرجى الانتظار...',created:'تم إنشاء الحساب! افحص بريدك لتأكيد الحساب.',
-  logged:'تم تسجيل الدخول بنجاح.',published:'تم نشر المنشور بنجاح.',
-  deleted:'تم حذف المنشور.',empty:'لا توجد منشورات حتى الآن.',
-  error:'حدث خطأ: ',delete:'حذف',unknown:'عضو في WASL',
-  confirm:'هل تريد حذف هذا المنشور؟'
- },
- en:{
-  subtitle:'Your platform to connect with the world',
-  login:'Login',signup:'Create account',name:'Full name',
-  email:'Email address',password:'Password',
-  welcome:'Welcome to WASL',write:'What is new?',
-  placeholder:'Write your post here...',publish:'Publish post',
-  feed:'Latest posts',logout:'Log out',
-  loading:'Please wait...',created:'Account created! Check your email to confirm.',
-  logged:'Logged in successfully.',published:'Post published.',
-  deleted:'Post deleted.',empty:'No posts yet.',
-  error:'Error: ',delete:'Delete',unknown:'WASL member',
-  confirm:'Delete this post?'
- }
-};
-
-function say(message){
- document.getElementById('message').textContent=message;
+const SUPABASE_URL=""; // ضع رابط مشروع Supabase هنا بعد إعداد قاعدة البيانات
+const SUPABASE_ANON_KEY=""; // ضع Publishable/anon key فقط، لا تضع Secret key
+let db=null; if(SUPABASE_URL && SUPABASE_ANON_KEY) db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const seed=[
+{id:1,name:"برغر WASL",desc:"لحم مشوي، جبن، خس وصوص خاص",price:7500,cat:"وجبات",emoji:"🍔",available:true},
+{id:2,name:"بيتزا مارغريتا",desc:"جبن موزاريلا وصلصة طماطم",price:9000,cat:"وجبات",emoji:"🍕",available:true},
+{id:3,name:"دجاج كرسبي",desc:"قطع دجاج مقرمشة مع البطاطا",price:8000,cat:"وجبات",emoji:"🍗",available:true},
+{id:4,name:"بطاطا مقلية",desc:"بطاطا ذهبية مع صوص",price:3000,cat:"مقبلات",emoji:"🍟",available:true},
+{id:5,name:"كولا",desc:"مشروب غازي بارد",price:1500,cat:"مشروبات",emoji:"🥤",available:true},
+{id:6,name:"قهوة",desc:"قهوة طازجة",price:2500,cat:"مشروبات",emoji:"☕",available:true}
+];
+let items=JSON.parse(localStorage.getItem("wasl_items")||"null")||seed;
+let orders=JSON.parse(localStorage.getItem("wasl_orders")||"[]"),cart=[],activeCat="الكل";
+const money=n=>new Intl.NumberFormat("ar-IQ").format(n)+" د.ع";
+function persist(){localStorage.setItem("wasl_items",JSON.stringify(items));localStorage.setItem("wasl_orders",JSON.stringify(orders))}
+function toggleTheme(){document.body.classList.toggle("light")}
+function showAdmin(){document.getElementById("customer").classList.add("hidden");document.getElementById("admin").classList.remove("hidden");adminTab("orders")}
+function showCustomer(){document.getElementById("admin").classList.add("hidden");document.getElementById("customer").classList.remove("hidden")}
+function renderMenu(){
+let cats=["الكل",...new Set(items.map(x=>x.cat))];document.getElementById("categories").innerHTML=cats.map(c=>`<button class="${activeCat===c?'':'secondary'}" onclick="activeCat='${c}';renderMenu()">${c}</button>`).join("");
+let q=(document.getElementById("search").value||"").trim();
+let shown=items.filter(x=>x.available&&(activeCat==="الكل"||x.cat===activeCat)&&x.name.includes(q));
+document.getElementById("menu").innerHTML=shown.map(x=>`<article class="card"><div class="food"><div class="emoji">${x.emoji}</div><div style="flex:1"><b>${x.name}</b><div class="muted" style="font-size:13px">${x.desc}</div><div class="price">${money(x.price)}</div></div></div><button style="width:100%;margin-top:13px" onclick="addCart(${x.id})">أضف للسلة +</button></article>`).join("")||'<p class="muted">ماكو أصناف تطابق البحث.</p>';
 }
-
-function showMode(value){
- mode=value;
- document.getElementById('nameBox').classList.toggle('hidden',value!=='signup');
- document.getElementById('loginTab').classList.toggle('active',value==='login');
- document.getElementById('signupTab').classList.toggle('active',value==='signup');
- document.getElementById('submitBtn').textContent=words[lang][value==='login'?'login':'signup'];
- say('');
+function addCart(id){let x=items.find(i=>i.id===id),found=cart.find(i=>i.id===id);if(found)found.qty++;else cart.push({...x,qty:1});updateCart()}
+function updateCart(){let count=cart.reduce((a,x)=>a+x.qty,0),total=cart.reduce((a,x)=>a+x.price*x.qty,0);document.getElementById("cartbar").classList.toggle("hidden",!count);document.getElementById("cartSummary").textContent=`${count} عناصر • ${money(total)}`}
+function checkout(){
+if(!cart.length)return;let table=new URLSearchParams(location.search).get("table")||"غير محددة";
+let name=prompt("اكتب اسمك (اختياري):")||"زبون";let order={id:Date.now(),name,table,items:cart.map(x=>({name:x.name,price:x.price,qty:x.qty})),total:cart.reduce((a,x)=>a+x.price*x.qty,0),status:"جديد",created:new Date().toLocaleString("ar-IQ")};
+orders.unshift(order);persist();cart=[];updateCart();alert("وصل طلبك للمطعم! رقم الطلب: "+String(order.id).slice(-6));if(db)sendOrder(order);
 }
-
-function toggleLanguage(){
- lang=lang==='ar'?'en':'ar';
- document.documentElement.lang=lang;
- document.documentElement.dir=lang==='ar'?'rtl':'ltr';
- const w=words[lang];
- document.getElementById('subtitle').textContent=w.subtitle;
- document.getElementById('nameLabel').textContent=w.name;
- document.getElementById('emailLabel').textContent=w.email;
- document.getElementById('passwordLabel').textContent=w.password;
- document.getElementById('welcomeTitle').textContent=w.welcome;
- document.getElementById('writeTitle').textContent=w.write;
- document.getElementById('postText').placeholder=w.placeholder;
- document.getElementById('publishBtn').textContent=w.publish;
- document.getElementById('feedTitle').textContent=w.feed;
- document.getElementById('logoutBtn').textContent=w.logout;
- document.getElementById('loginTab').textContent=w.login;
- document.getElementById('signupTab').textContent=w.signup;
- document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
- showMode(mode);
- if(currentUser) loadPosts();
+async function sendOrder(o){try{await db.from("orders").insert({customer_name:o.name,table_number:o.table,items:o.items,total_iqd:o.total,status:"new"})}catch(e){console.error(e)}}
+function adminTab(tab){
+let el=document.getElementById("adminContent");
+if(tab==="orders"){el.innerHTML='<h2>الطلبات الواردة</h2>'+ (orders.map(o=>`<div class="card order" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>طلب #${String(o.id).slice(-6)}</b><span class="pill">${o.status}</span></div><p class="muted">${o.created} • الطاولة: ${o.table} • ${o.name}</p>${o.items.map(i=>`<div>${i.name} × ${i.qty}</div>`).join("")}<h3 class="price">${money(o.total)}</h3><div class="row"><button onclick="setStatus(${o.id},'قيد التحضير')">قيد التحضير</button><button class="secondary" onclick="setStatus(${o.id},'جاهز')">جاهز</button><button class="secondary" onclick="setStatus(${o.id},'مكتمل')">مكتمل</button></div></div>`).join("")||'<div class="notice">لا توجد طلبات بعد. جرّب إرسال طلب من المنيو.</div>')+'<p class="muted">هذه نسخة تجريبية تحفظ الطلبات على هذا الجهاز فقط.</p>'}
+if(tab==="menu"){el.innerHTML='<h2>إضافة صنف للمنيو</h2><div class="card"><label>اسم الصنف</label><input id="newName" class="field" placeholder="مثلاً: شاورما دجاج"><label>الوصف</label><input id="newDesc" class="field" placeholder="وصف مختصر"><label>السعر بالدينار</label><input id="newPrice" class="field" type="number" placeholder="5000"><label>القسم</label><input id="newCat" class="field" placeholder="وجبات"><button onclick="addItem()">إضافة الصنف</button></div><h3>الأصناف الحالية</h3>'+items.map(x=>`<div class="card row" style="margin:8px 0;justify-content:space-between"><span>${x.emoji} ${x.name} — ${money(x.price)}</span><button class="danger" onclick="removeItem(${x.id})">حذف</button></div>`).join("")}
+if(tab==="settings"){el.innerHTML='<h2>إعدادات المطعم</h2><div class="card"><label>اسم المطعم</label><input id="restName" class="field" value="'+document.getElementById("restaurantName").textContent+'"><button onclick="document.getElementById(\'restaurantName\').textContent=document.getElementById(\'restName\').value;alert(\'تم تحديث الاسم على هذا الجهاز\')">حفظ</button><div class="notice" style="margin-top:15px">رابط QR التجريبي: افتح الموقع مع ?table=1 أو ?table=2 لتحديد رقم الطاولة. إنشاء QR النهائي يتم بعد نشر رابط المطعم الدائم.</div></div>'}
 }
-
-function toggleTheme(){
- document.body.classList.toggle('light');
- document.getElementById('themeBtn').textContent=
- document.body.classList.contains('light')?'🌙':'☀️';
-}
-
-async function saveProfile(user,name){
- const {error}=await client.from('profiles').upsert({
-  id:user.id,
-  full_name:name || user.user_metadata?.full_name || ''
- });
- if(error) console.warn('Profile:',error.message);
-}
-
-async function showHome(user){
- currentUser=user;
- document.getElementById('authArea').classList.add('hidden');
- document.getElementById('homeArea').classList.remove('hidden');
- document.getElementById('logoutBtn').classList.remove('hidden');
- document.getElementById('userEmail').textContent=user.email||'';
- document.getElementById('welcomeTitle').textContent=words[lang].welcome;
- await loadPosts();
-}
-
-document.getElementById('authForm').addEventListener('submit',async e=>{
- e.preventDefault();
- const email=document.getElementById('email').value.trim();
- const password=document.getElementById('password').value;
- const name=document.getElementById('fullName').value.trim();
- const btn=document.getElementById('submitBtn');
- btn.disabled=true;
- say(words[lang].loading);
-
- try{
-  if(mode==='signup'){
-   const {data,error}=await client.auth.signUp({
-    email,password,
-    options:{data:{full_name:name}}
-   });
-   if(error)throw error;
-   if(data.session){
-    await saveProfile(data.user,name);
-    await showHome(data.user);
-   }else{
-    say(words[lang].created);
-   }
-  }else{
-   const {data,error}=await client.auth.signInWithPassword({email,password});
-   if(error)throw error;
-   await saveProfile(data.user,data.user.user_metadata?.full_name);
-   await showHome(data.user);
-   say(words[lang].logged);
-  }
- }catch(error){
-  say(words[lang].error+error.message);
- }finally{
-  btn.disabled=false;
-  btn.textContent=words[lang][mode==='login'?'login':'signup'];
- }
-});
-
-document.getElementById('postForm').addEventListener('submit',async e=>{
- e.preventDefault();
- if(!currentUser)return;
- const field=document.getElementById('postText');
- const content=field.value.trim();
- if(!content)return;
-
- const btn=document.getElementById('publishBtn');
- btn.disabled=true;
- say(words[lang].loading);
-
- try{
-  const {error}=await client.from('posts').insert({
-   user_id:currentUser.id,
-   content:content
-  });
-  if(error)throw error;
-  field.value='';
-  say(words[lang].published);
-  await loadPosts();
- }catch(error){
-  say(words[lang].error+error.message);
- }finally{
-  btn.disabled=false;
- }
-});
-
-async function loadPosts(){
- const area=document.getElementById('posts');
- area.replaceChildren();
-
- const {data:posts,error}=await client
-  .from('posts')
-  .select('id,user_id,content,created_at')
-  .order('created_at',{ascending:false})
-  .limit(50);
-
- if(error){
-  say(words[lang].error+error.message);
-  return;
- }
-
- if(!posts || posts.length===0){
-  const empty=document.createElement('div');
-  empty.className='card empty';
-  empty.textContent=words[lang].empty;
-  area.appendChild(empty);
-  return;
- }
-
- const ids=[...new Set(posts.map(p=>p.user_id).filter(Boolean))];
- let profiles={};
-
- if(ids.length){
-  const {data,error:profileError}=await client
-   .from('profiles')
-   .select('id,full_name')
-   .in('id',ids);
-  if(!profileError){
-   (data||[]).forEach(p=>profiles[p.id]=p.full_name);
-  }
- }
-
- posts.forEach(post=>{
-  const card=document.createElement('article');
-  card.className='card';
-
-  const head=document.createElement('div');
-  head.className='post-head';
-
-  const author=document.createElement('span');
-  author.className='author';
-  author.textContent=profiles[post.user_id] || words[lang].unknown;
-
-  const date=document.createElement('span');
-  date.className='date';
-  date.textContent=new Date(post.created_at).toLocaleString(
-   lang==='ar'?'ar':'en'
-  );
-
-  head.append(author,date);
-  card.appendChild(head);
-
-  const content=document.createElement('div');
-  content.className='post-content';
-  content.textContent=post.content;
-  card.appendChild(content);
-
-  if(post.user_id===currentUser?.id){
-   const del=document.createElement('button');
-   del.className='danger';
-   del.style.marginTop='15px';
-   del.textContent=words[lang].delete;
-   del.onclick=()=>deletePost(post.id);
-   card.appendChild(del);
-  }
-
-  area.appendChild(card);
- });
-}
-
-async function deletePost(id){
- if(!confirm(words[lang].confirm))return;
- const {error}=await client.from('posts').delete().eq('id',id);
- if(error){
-  say(words[lang].error+error.message);
-  return;
- }
- say(words[lang].deleted);
- await loadPosts();
-}
-
-async function logout(){
- const {error}=await client.auth.signOut();
- if(error){say(words[lang].error+error.message);return;}
- currentUser=null;
- document.getElementById('homeArea').classList.add('hidden');
- document.getElementById('authArea').classList.remove('hidden');
- document.getElementById('logoutBtn').classList.add('hidden');
- document.getElementById('authForm').reset();
- showMode('login');
-}
-
-async function start(){
- const {data,error}=await client.auth.getSession();
- if(error){say(words[lang].error+error.message);return;}
- if(data.session)await showHome(data.session.user);
-}
-
-client.auth.onAuthStateChange((event,session)=>{
- if(event==='SIGNED_OUT'){
-  currentUser=null;
-  document.getElementById('homeArea').classList.add('hidden');
-  document.getElementById('authArea').classList.remove('hidden');
-  document.getElementById('logoutBtn').classList.add('hidden');
- }
-});
-
-showMode('login');
-start();
-</script>
-</body>
-</html>
+function setStatus(id,s){let o=orders.find(x=>x.id===id);if(o)o.status=s;persist();adminTab("orders")}
+function addItem(){let name=document.getElementById("newName").value.trim(),price=Number(document.getElementById("newPrice").value);if(!name||!price)return alert("أدخل الاسم والسعر");items.push({id:Date.now(),name,desc:document.getElementById("newDesc").value,price,cat:document.getElementById("newCat").value||"عام",emoji:"🍽️",available:true});persist();adminTab("menu");renderMenu()}
+function removeItem(id){items=items.filter(x=>x.id!==id);persist();adminTab("menu");renderMenu()}
+renderMenu();
+</script></body></html>
