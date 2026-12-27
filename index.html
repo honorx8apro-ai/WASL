@@ -28,8 +28,9 @@ main{max-width:1050px;margin:auto;padding:22px 16px 90px}.hero{padding:27px;bord
 <div id="cartbar" class="cartbar hidden"><strong id="cartSummary">0 عناصر</strong><button onclick="checkout()">إرسال الطلب</button></div>
 <footer>WASL © 2026 — منصة عراقية للمطاعم والمقاهي</footer>
 <script>
-const SUPABASE_URL=""; // ضع رابط مشروع Supabase هنا بعد إعداد قاعدة البيانات
-const SUPABASE_ANON_KEY=""; // ضع Publishable/anon key فقط، لا تضع Secret key
+const SUPABASE_URL="ttps://hcpcdfwojirtreydbdsb.supabase.co
+"; // ضع رابط مشروع Supabase هنا بعد إعداد قاعدة البيانات
+const SUPABASE_ANON_KEY="sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT; // ضع Publishable/anon key فقط، لا تضع Secret key
 let db=null; if(SUPABASE_URL && SUPABASE_ANON_KEY) db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const seed=[
 {id:1,name:"برغر WASL",desc:"لحم مشوي، جبن، خس وصوص خاص",price:7500,cat:"وجبات",emoji:"🍔",available:true},
