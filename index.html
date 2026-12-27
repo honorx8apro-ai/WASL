@@ -40,7 +40,7 @@ const seed=[
 {id:5,name:"كولا",desc:"مشروب غازي بارد",price:1500,cat:"مشروبات",emoji:"🥤",available:true},
 {id:6,name:"قهوة",desc:"قهوة طازجة",price:2500,cat:"مشروبات",emoji:"☕",available:true}
 ];
-let items=JSON.parse(localStorage.getItem("wasl_items")||"null")||seed;
+let items=[]; 
 let orders=JSON.parse(localStorage.getItem("wasl_orders")||"[]"),cart=[],activeCat="الكل";
 const money=n=>new Intl.NumberFormat("ar-IQ").format(n)+" د.ع";
 function persist(){localStorage.setItem("wasl_items",JSON.stringify(items));localStorage.setItem("wasl_orders",JSON.stringify(orders))}
@@ -53,7 +53,50 @@ let q=(document.getElementById("search").value||"").trim();
 let shown=items.filter(x=>x.available&&(activeCat==="الكل"||x.cat===activeCat)&&x.name.includes(q));
 document.getElementById("menu").innerHTML=shown.map(x=>`<article class="card"><div class="food"><div class="emoji">${x.emoji}</div><div style="flex:1"><b>${x.name}</b><div class="muted" style="font-size:13px">${x.desc}</div><div class="price">${money(x.price)}</div></div></div><button style="width:100%;margin-top:13px" onclick="addCart(${x.id})">أضف للسلة +</button></article>`).join("")||'<p class="muted">ماكو أصناف تطابق البحث.</p>';
 }
-function addCart(id){let x=items.find(i=>i.id===id),found=cart.find(i=>i.id===id);if(found)found.qty++;else cart.push({...x,qty:1});updateCart()}
+async function loadMenu(){
+  if(!db){
+    alert("الاتصال بقاعدة البيانات غير جاهز");
+    return;
+  }
+
+  const restaurantId="6ecd5309-1b27-456b-b021-bb6b4f4f4731";
+
+  const {data:cats,error:catError}=await db
+    .from("menu_categories")
+    .select("id,name")
+    .eq("restaurant_id",restaurantId);
+
+  if(catError){
+    console.error(catError);
+    alert("تعذر تحميل الأقسام");
+    return;
+  }
+
+  const {data:foods,error:foodError}=await db
+    .from("menu_items")
+    .select("id,category_id,name,description,price,is_available")
+    .eq("restaurant_id",restaurantId)
+    .eq("is_available",true);
+
+  if(foodError){
+    console.error(foodError);
+    alert("تعذر تحميل الوجبات");
+    return;
+  }
+
+  items=foods.map(x=>({
+    id:x.id,
+    name:x.name,
+    desc:x.description||"",
+    price:Number(x.price),
+    cat:cats.find(c=>c.id===x.category_id)?.name||"عام",
+    emoji:"🍽️",
+    available:x.is_available
+  }));
+
+  renderMenu();
+}
+  function addCart(id){let x=items.find(i=>i.id===id),found=cart.find(i=>i.id===id);if(found)found.qty++;else cart.push({...x,qty:1});updateCart()}
 function updateCart(){let count=cart.reduce((a,x)=>a+x.qty,0),total=cart.reduce((a,x)=>a+x.price*x.qty,0);document.getElementById("cartbar").classList.toggle("hidden",!count);document.getElementById("cartSummary").textContent=`${count} عناصر • ${money(total)}`}
 function checkout(){
 if(!cart.length)return;let table=new URLSearchParams(location.search).get("table")||"غير محددة";
