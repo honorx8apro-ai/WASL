@@ -155,7 +155,12 @@ async function loadMenu(){
     .eq("restaurant_id",restaurantId);
 
   if(catError){
-    console.error("Categories error:",catError);
+    console.error("Categories error:", JSON.stringify(catError, null, 2));
+
+menuElement.innerHTML =
+  '<pre style="white-space:pre-wrap;direction:ltr;text-align:left">' +
+  JSON.stringify(catError, null, 2) +
+  '</pre>';
     menuElement.innerHTML='<p class="muted">الخطأ: '+catError.message+'</p>';
     return;
   }
