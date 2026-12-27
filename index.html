@@ -169,6 +169,16 @@ menuElement.innerHTML =
   }
 
   const {data:foods,error:foodError}=await db
+  .from("menu_items")
+  .select("id,category_id,name,description,price,is_available")
+  .eq("restaurant_id",restaurantId)
+  .eq("is_available",true);
+
+if(foodError){
+  console.error("Menu error:",JSON.stringify(foodError,null,2));
+  menuElement.innerHTML='<pre style="white-space:pre-wrap;direction:ltr;text-align:left">'+JSON.stringify(foodError,null,2)+'</pre>';
+  return;
+}
     .from("menu_items")
     .select("id,category_id,name,description,price,is_available")
     .eq("restaurant_id",restaurantId)
