@@ -156,7 +156,7 @@ async function loadMenu(){
 
   if(catError){
     console.error("Categories error:",catError);
-    menuElement.innerHTML='<p class="muted">تعذر تحميل الأقسام.</p>';
+    menuElement.innerHTML='<p class="muted">الخطأ: '+catError.message+'</p>';
     return;
   }
 
