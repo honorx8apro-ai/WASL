@@ -150,6 +150,9 @@ async function loadMenu(){
   menuElement.innerHTML='<p class="muted">جاري تحميل الوجبات...</p>';
 
   const {data:cats,error:catError}=await db
+  .rpc("get_public_categories", {
+    p_restaurant_id: restaurantId
+  });
     .from("menu_categories")
     .select("id,name")
     .eq("restaurant_id",restaurantId);
