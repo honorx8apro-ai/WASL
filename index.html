@@ -154,6 +154,7 @@ small{color:var(--muted)}
 const SUPABASE_URL = "https://hcpcdfwojirtreydbdsb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT";
 
+const WASL_VAPID_PUBLIC_KEY = "BHYmZXlaaR5EpNyya2xB8hDlfawEUDCrYcnRPdqj7WUzka5FKisGwp1GW4YJES2rzvklzjynpsGvdr-akwj2ACo";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const restaurantId = "6ecd5309-1b27-456b-b021-bb6b4f4f4731";
@@ -169,6 +170,7 @@ let guestOrderPoller = null;
 let lastGuestOrder = null;
 let waslServiceWorker = null;
 let waslAudioContext = null;
+let waslPushSubscribed = false;
 let lastNotifiedStatus = null;
 
 const $ = id => document.getElementById(id);
@@ -395,29 +397,80 @@ async function refreshGuestOrderStatus() {
   lastNotifiedStatus = order.status;
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
 async function enableGuestNotifications() {
   const info = $("notificationPermissionInfo");
   const button = $("enableNotificationsBtn");
-  if (!("Notification" in window)) { info.textContent = "هذا المتصفح لا يدعم إشعارات الهاتف."; return; }
-  if (!window.isSecureContext) { info.textContent = "الإشعارات تحتاج فتح الموقع عبر اتصال آمن HTTPS."; return; }
+  if (!lastGuestOrder || !currentTable) {
+    info.textContent = "أرسل طلبك أولاً حتى نربط الإشعارات بطلبك.";
+    return;
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    info.textContent = "هذا المتصفح لا يدعم إشعارات Push. افتح الرابط من Google Chrome.";
+    return;
+  }
+  if (!window.isSecureContext) {
+    info.textContent = "الإشعارات تحتاج فتح الموقع عبر HTTPS.";
+    return;
+  }
+  button.disabled = true;
+  info.textContent = "جاري تفعيل إشعارات WASL...";
   try {
     const permission = await Notification.requestPermission();
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (AudioContextClass) { waslAudioContext = new AudioContextClass(); await waslAudioContext.resume(); }
-    if (permission !== "granted") { info.textContent = "لم يتم تفعيل الإشعارات. تقدر تفعّلها من إعدادات المتصفح."; return; }
-    if ("serviceWorker" in navigator) {
-      waslServiceWorker = await navigator.serviceWorker.register("./sw.js");
-      await navigator.serviceWorker.ready;
+    if (permission !== "granted") {
+      info.textContent = "لم يتم السماح بالإشعارات. فعّلها من إعدادات Chrome ثم حاول مرة ثانية.";
+      button.disabled = false;
+      return;
     }
-    button.textContent = "الإشعارات مفعّلة ✓";
+
+    waslServiceWorker = await navigator.serviceWorker.register("./sw.js");
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(WASL_VAPID_PUBLIC_KEY)
+      });
+    }
+
+    const {error} = await db.rpc("save_guest_push_subscription", {
+      p_order_id: lastGuestOrder.id,
+      p_table_id: currentTable.id,
+      p_subscription: subscription.toJSON()
+    });
+    if (error) throw error;
+
+    waslPushSubscribed = true;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      waslAudioContext = waslAudioContext || new AudioContextClass();
+      await waslAudioContext.resume();
+    }
+    button.textContent = "إشعارات WASL مفعّلة ✓";
     button.disabled = true;
-    info.textContent = "تم التفعيل. راح ننبهك عند تغيّر حالة الطلب ما دام المتصفح يسمح بالإشعارات.";
-    if (waslServiceWorker) await waslServiceWorker.showNotification("WASL | وصل", {body:"تم تفعيل إشعارات طلبك بنجاح ❤️", icon:"./wasl-icon.svg", badge:"./wasl-icon.svg", tag:"wasl-enabled"});
-    else new Notification("WASL | وصل", {body:"تم تفعيل إشعارات طلبك بنجاح ❤️"});
-  } catch (error) { console.error("enableGuestNotifications:", error); info.textContent = "تعذر التفعيل: " + (error.message || "حاول مرة ثانية."); }
+    info.textContent = "تم الربط بنجاح! راح توصلك إشعارات حتى إذا طلعت من الصفحة أو سكّرت Chrome.";
+    await registration.showNotification("WASL | وصل", {
+      body: "تم تفعيل إشعارات طلبك بنجاح ❤️",
+      icon: "https://honorx8apro-ai.github.io/WASL/wasl-icon.svg",
+      badge: "https://honorx8apro-ai.github.io/WASL/wasl-icon.svg",
+      tag: "wasl-enabled",
+      vibrate: [180, 90, 180]
+    });
+  } catch (error) {
+    console.error("enableGuestNotifications:", error);
+    info.textContent = "تعذر التفعيل: " + (error.message || "تأكد من اتصال الإنترنت وحاول مرة ثانية.");
+    button.disabled = false;
+  }
 }
 
 async function notifyGuestStatus(order, labels) {
+  if (waslPushSubscribed) { if (document.visibilityState === "visible") playWaslTone(); return; }
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   const title = "WASL | تحديث طلبك";
   const body = "طلب رقم " + order.order_number + ": " + (labels[order.status] || order.status);
