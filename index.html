@@ -436,19 +436,30 @@ function playWaslTone() {
     const audio = waslAudioContext || new AudioContextClass();
     waslAudioContext = audio;
     if (audio.state === "suspended") audio.resume();
-    [880,1175].forEach((frequency,index) => {
-      const oscillator = audio.createOscillator();
+
+    // WASL signature chime: three bright notes with a short resolving pair.
+    const notes = [
+      {f:784, t:0, d:0.22},
+      {f:988, t:0.19, d:0.22},
+      {f:1175, t:0.38, d:0.34},
+      {f:988, t:0.83, d:0.18},
+      {f:1175, t:1.02, d:0.38}
+    ];
+    notes.forEach(note => {
+      const osc = audio.createOscillator();
       const gain = audio.createGain();
-      oscillator.frequency.value = frequency;
-      oscillator.type = "sine";
-      gain.gain.setValueAtTime(0.0001, audio.currentTime + index*0.18);
-      gain.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + index*0.18 + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + index*0.18 + 0.15);
-      oscillator.connect(gain); gain.connect(audio.destination);
-      oscillator.start(audio.currentTime + index*0.18);
-      oscillator.stop(audio.currentTime + index*0.18 + 0.16);
+      const startAt = audio.currentTime + note.t;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(note.f, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.42, startAt + 0.025);
+      gain.gain.setValueAtTime(0.30, startAt + note.d * 0.55);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + note.d);
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.start(startAt);
+      osc.stop(startAt + note.d + 0.02);
     });
-    setTimeout(() => audio.close(), 700);
   } catch (error) { console.warn("WASL sound unavailable:", error); }
 }
 
