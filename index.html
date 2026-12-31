@@ -67,6 +67,17 @@ small{color:var(--muted)}
     <div id="tableMessage" class="notice hidden"></div>
   </div>
 
+  <div id="guestNotificationPrompt" class="adminbox hidden">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div>
+        <strong>🔔 إشعارات WASL</strong>
+        <p class="muted" style="margin:7px 0">فعّل التنبيهات حتى نخبرك بتغيّر حالة طلبك، حتى إذا طلعت من الموقع.</p>
+      </div>
+      <button id="firstEnableNotificationsBtn" onclick="enableGuestNotifications()">تفعيل الإشعارات</button>
+    </div>
+    <small id="firstNotificationInfo">التفعيل اختياري ويحتاج موافقتك من المتصفح.</small>
+  </div>
+
   <div id="guestOrderTracking" class="adminbox hidden">
     <div class="row" style="justify-content:space-between">
       <h2>متابعة طلبك</h2>
@@ -348,6 +359,7 @@ async function detectTable() {
   $("tableMessage").classList.remove("hidden");
   $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
   restoreGuestOrderTracking();
+  updateGuestNotificationPrompt();
 }
 
 function guestOrderStorageKey() {
@@ -360,7 +372,7 @@ async function attachExistingPushSubscription() {
   const registration = await navigator.serviceWorker.ready;
   const subscription = await registration.pushManager.getSubscription();
   if (!subscription) return;
-  const {error} = await db.rpc("save_guest_push_subscription", {
+  const {error} = await db.rpc("bind_guest_device_push_subscription", {
     p_order_id: lastGuestOrder.id,
     p_table_id: currentTable.id,
     p_subscription: subscription.toJSON()
@@ -369,8 +381,12 @@ async function attachExistingPushSubscription() {
   waslPushSubscribed = true;
   const button = $("enableNotificationsBtn");
   if (button) { button.textContent = "إشعارات WASL مفعّلة ✓"; button.disabled = true; }
+  const firstButton = $("firstEnableNotificationsBtn");
+  if (firstButton) { firstButton.textContent = "الإشعارات مفعّلة ✓"; firstButton.disabled = true; }
   const info = $("notificationPermissionInfo");
   if (info) info.textContent = "إشعارات WASL مفعّلة لهذا الطلب.";
+  const firstInfo = $("firstNotificationInfo");
+  if (firstInfo) firstInfo.textContent = "تم تفعيل إشعارات WASL على هذا الجهاز.";
 }
 
 function restoreGuestOrderTracking() {
@@ -418,6 +434,21 @@ async function refreshGuestOrderStatus() {
   lastNotifiedStatus = order.status;
 }
 
+function updateGuestNotificationPrompt() {
+  const prompt = $("guestNotificationPrompt");
+  if (!prompt || !currentTable || !("Notification" in window)) return;
+  if (Notification.permission === "granted") {
+    prompt.classList.add("hidden");
+    if (lastGuestOrder) attachExistingPushSubscription().catch(error => console.warn("Could not bind WASL push:", error));
+    return;
+  }
+  if (Notification.permission === "denied") {
+    prompt.classList.add("hidden");
+    return;
+  }
+  prompt.classList.remove("hidden");
+}
+
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - base64String.length % 4) % 4);
   const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -428,8 +459,12 @@ function urlBase64ToUint8Array(base64String) {
 async function enableGuestNotifications() {
   const info = $("notificationPermissionInfo");
   const button = $("enableNotificationsBtn");
-  if (!lastGuestOrder || !currentTable) {
-    info.textContent = "أرسل طلبك أولاً حتى نربط الإشعارات بطلبك.";
+  const firstInfo = $("firstNotificationInfo");
+  const firstButton = $("firstEnableNotificationsBtn");
+  const setInfo = message => { if (info) info.textContent = message; if (firstInfo) firstInfo.textContent = message; };
+  const setBusy = busy => { if (button) button.disabled = busy; if (firstButton) firstButton.disabled = busy; };
+  if (!currentTable) {
+    setInfo("افتح رابط QR الخاص بالطاولة أولاً.");
     return;
   }
   if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -440,13 +475,13 @@ async function enableGuestNotifications() {
     info.textContent = "الإشعارات تحتاج فتح الموقع عبر HTTPS.";
     return;
   }
-  button.disabled = true;
-  info.textContent = "جاري تفعيل إشعارات WASL...";
+  setBusy(true);
+  setInfo("جاري تفعيل إشعارات WASL...");
   try {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") {
-      info.textContent = "لم يتم السماح بالإشعارات. فعّلها من إعدادات Chrome ثم حاول مرة ثانية.";
-      button.disabled = false;
+      setInfo("لم يتم السماح بالإشعارات. فعّلها من إعدادات Chrome ثم حاول مرة ثانية.");
+      setBusy(false);
       return;
     }
 
@@ -460,11 +495,11 @@ async function enableGuestNotifications() {
       });
     }
 
-    const {error} = await db.rpc("save_guest_push_subscription", {
-      p_order_id: lastGuestOrder.id,
-      p_table_id: currentTable.id,
-      p_subscription: subscription.toJSON()
-    });
+    const rpcName = lastGuestOrder ? "bind_guest_device_push_subscription" : "save_guest_device_push_subscription";
+    const rpcArgs = lastGuestOrder
+      ? {p_order_id:lastGuestOrder.id, p_table_id:currentTable.id, p_subscription:subscription.toJSON()}
+      : {p_table_id:currentTable.id, p_subscription:subscription.toJSON()};
+    const {error} = await db.rpc(rpcName, rpcArgs);
     if (error) throw error;
 
     waslPushSubscribed = true;
@@ -473,9 +508,10 @@ async function enableGuestNotifications() {
       waslAudioContext = waslAudioContext || new AudioContextClass();
       await waslAudioContext.resume();
     }
-    button.textContent = "إشعارات WASL مفعّلة ✓";
-    button.disabled = true;
-    info.textContent = "تم الربط بنجاح! راح توصلك إشعارات حتى إذا طلعت من الصفحة أو سكّرت Chrome.";
+    if (button) { button.textContent = "إشعارات WASL مفعّلة ✓"; button.disabled = true; }
+    if (firstButton) { firstButton.textContent = "الإشعارات مفعّلة ✓"; firstButton.disabled = true; }
+    setInfo("تم الربط بنجاح! راح توصلك إشعارات تحديثات طلباتك بالخلفية.");
+    $("guestNotificationPrompt").classList.add("hidden");
     await registration.showNotification("WASL | وصل", {
       body: "تم تفعيل إشعارات طلبك بنجاح ❤️",
       icon: "https://honorx8apro-ai.github.io/WASL/wasl-icon.svg",
@@ -485,8 +521,8 @@ async function enableGuestNotifications() {
     });
   } catch (error) {
     console.error("enableGuestNotifications:", error);
-    info.textContent = "تعذر التفعيل: " + (error.message || "تأكد من اتصال الإنترنت وحاول مرة ثانية.");
-    button.disabled = false;
+    setInfo("تعذر التفعيل: " + (error.message || "تأكد من اتصال الإنترنت وحاول مرة ثانية."));
+    setBusy(false);
   }
 }
 
