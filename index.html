@@ -67,6 +67,14 @@ small{color:var(--muted)}
     <div id="tableMessage" class="notice hidden"></div>
   </div>
 
+  <div id="guestOrderTracking" class="adminbox hidden">
+    <div class="row" style="justify-content:space-between">
+      <h2>متابعة طلبك</h2>
+      <button class="secondary" onclick="refreshGuestOrderStatus()">تحديث الحالة</button>
+    </div>
+    <p id="guestOrderInfo" class="muted">جاري تحميل حالة الطلب...</p>
+  </div>
+
   <div id="customerDetails" class="section">
     <h2>بيانات الزبون</h2>
     <input class="field" id="customerName" placeholder="اكتب اسمك">
@@ -151,6 +159,8 @@ let selectedCategory = "all";
 let cart = [];
 let currentTable = null;
 let currentUser = null;
+let guestOrderPoller = null;
+let lastGuestOrder = null;
 
 const $ = id => document.getElementById(id);
 
@@ -287,7 +297,13 @@ async function showCart() {
 
     cart = [];
     updateCart();
-    alert("تم استلام طلبك بنجاح!\nرقم الطلب: " + result.order_number + "\nالمجموع: " + Number(result.total).toLocaleString("en-US") + " د.ع\nشكراً لطلبك.");
+    lastGuestOrder = {id: result.order_id, order_number: result.order_number};
+    try { localStorage.setItem(guestOrderStorageKey(), JSON.stringify(lastGuestOrder)); } catch (storageError) { console.warn("Could not save guest order locally:", storageError); }
+    $("guestOrderTracking").classList.remove("hidden");
+    $("guestOrderInfo").textContent = "تم استلام طلبك رقم " + result.order_number + ". جاري جلب الحالة...";
+    await refreshGuestOrderStatus();
+    startGuestOrderPolling();
+    alert("تم استلام طلبك بنجاح!\\nرقم الطلب: " + result.order_number + "\\nالمجموع: " + Number(result.total).toLocaleString("en-US") + " د.ع\\nشكراً لطلبك.");
   } catch (error) {
     console.error("submit_guest_order:", error);
     alert("تعذر إرسال الطلب: " + (error.message || "حدث خطأ غير متوقع") + "\nحاول مرة ثانية.");
@@ -319,6 +335,54 @@ async function detectTable() {
   $("tableMessage").textContent = `أنت الآن على الطاولة رقم ${currentTable.table_number} ✅`;
   $("tableMessage").classList.remove("hidden");
   $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
+  restoreGuestOrderTracking();
+}
+
+function guestOrderStorageKey() {
+  return currentTable ? "wasl_last_order_" + currentTable.id : "wasl_last_order";
+}
+
+function restoreGuestOrderTracking() {
+  if (!currentTable) return;
+  try {
+    const saved = localStorage.getItem(guestOrderStorageKey());
+    lastGuestOrder = saved ? JSON.parse(saved) : null;
+  } catch (error) {
+    console.warn("Could not restore guest order:", error);
+    lastGuestOrder = null;
+  }
+  if (!lastGuestOrder || !lastGuestOrder.id) return;
+  $("guestOrderTracking").classList.remove("hidden");
+  $("guestOrderInfo").textContent = "طلبك رقم " + lastGuestOrder.order_number + " — جاري تحميل الحالة...";
+  refreshGuestOrderStatus();
+  startGuestOrderPolling();
+}
+
+async function refreshGuestOrderStatus() {
+  if (!currentTable || !lastGuestOrder || !lastGuestOrder.id) return;
+  const info = $("guestOrderInfo");
+  info.textContent = "جاري تحديث حالة الطلب...";
+  const {data, error} = await db.rpc("get_guest_order_status", {
+    p_order_id: lastGuestOrder.id,
+    p_table_id: currentTable.id
+  });
+  if (error) {
+    console.error("get_guest_order_status:", error);
+    info.textContent = "تعذر تحديث الحالة حالياً. حاول مرة ثانية.";
+    return;
+  }
+  const order = Array.isArray(data) ? data[0] : data;
+  if (!order) {
+    info.textContent = "ما لقينا الطلب المرتبط بهذه الطاولة.";
+    return;
+  }
+  const labels = {pending:"جديد",accepted:"تم القبول",preparing:"قيد التحضير",ready:"جاهز للتقديم",completed:"مكتمل",cancelled:"ملغي"};
+  info.textContent = "طلب رقم " + order.order_number + " — الحالة: " + (labels[order.status] || order.status);
+}
+
+function startGuestOrderPolling() {
+  if (guestOrderPoller) clearInterval(guestOrderPoller);
+  guestOrderPoller = setInterval(refreshGuestOrderStatus, 15000);
 }
 
 function escapeHTML(value) {
