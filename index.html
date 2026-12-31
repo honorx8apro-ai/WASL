@@ -8,310 +8,436 @@
 <title>WASL | وصل</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#101713;--panel:#19231d;--card:#202d25;--text:#f4f7f3;--muted:#a7b5aa;--accent:#b8f36b;--line:#34443a;--danger:#ff7777}
+:root{--bg:#101713;--panel:#1c2b23;--card:#24382c;--line:#405344;--text:#f4f7f2;--muted:#a9b8ad;--accent:#b8f36b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-body.light{--bg:#f4f7f2;--panel:#fff;--card:#edf3e9;--text:#172219;--muted:#617064;--line:#d5dfd4}
-header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:4;padding:13px 4%;display:flex;align-items:center;justify-content:space-between}
-.logo{font-weight:900;font-size:25px;letter-spacing:1px}
+header{position:sticky;top:0;background:#17231c;border-bottom:1px solid var(--line);padding:14px 18px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+.logo{font-size:25px;font-weight:900;letter-spacing:1px}
 .logo span{color:var(--accent)}
-button,.btn{border:0;border-radius:13px;padding:11px 15px;background:var(--accent);color:#172114;font-weight:800;cursor:pointer}
-button.secondary{background:var(--card);color:var(--text);border:1px solid var(--line)}
-button.danger{background:#512c2c;color:#fff}
-main{max-width:1050px;margin:auto;padding:22px 16px 90px}
-.hero{padding:27px;border-radius:24px;background:linear-gradient(135deg,#24382b,#17221b);border:1px solid #405344}
-.hero h1{font-size:clamp(28px,6vw,46px);margin:0 0 8px}
-.hero p{color:#d1dfd2;max-width:650px;line-height:1.8}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
-.muted{color:var(--muted)}
+button{border:1px solid var(--line);border-radius:13px;padding:11px 15px;background:var(--accent);color:#172114;font-weight:800;cursor:pointer}
+button.secondary{background:var(--panel);color:var(--text)}
+button.danger{background:#512c2c;color:white}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1050px;margin:auto;padding:22px 16px 100px}
+.hero{padding:25px;border:1px solid var(--line);border-radius:25px;background:linear-gradient(135deg,#24382b,#17251d);margin-bottom:28px}
+.hero h1{font-size:38px;margin:12px 0}
+.hero p{color:var(--muted);font-size:17px;line-height:1.8}
+.pill{display:inline-block;background:#ffffff0d;color:var(--muted);padding:8px 12px;border-radius:30px;margin:5px 3px}
 .section{margin-top:28px}
-.section h2{margin-bottom:8px}
-.food{display:flex;gap:12px;align-items:center}
-.food .emoji{font-size:35px;background:var(--card);border-radius:14px;padding:10px}
-.price{color:var(--accent);font-weight:900}
-.field{width:100%;padding:12px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:12px;margin:6px 0 12px}
-label{font-size:14px;color:var(--muted)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+h2{font-size:25px}
+.tabs{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}
+.tab{background:var(--panel);color:var(--text)}
+.tab.active{background:var(--accent);color:#172114}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:16px}
+.card h3{margin:4px 0 8px}
+.muted{color:var(--muted)}
+.price{color:var(--accent);font-weight:900;margin:10px 0}
+.field{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);margin:7px 0;font:inherit}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .field{flex:1;min-width:120px}
+.notice{padding:13px;border-radius:13px;background:#26372b;color:var(--muted);margin:12px 0}
 .hidden{display:none!important}
-.pill{font-size:12px;background:var(--card);padding:5px 9px;border-radius:20px;color:var(--muted)}
-.cartbar{position:fixed;bottom:12px;left:12px;right:12px;max-width:700px;margin:auto;background:var(--accent);color:#172114;padding:13px 17px;border-radius:16px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 8px 30px #0005;z-index:5}
-.notice{padding:12px;border-radius:12px;background:var(--card);color:var(--muted);line-height:1.7}
-.order{border-right:4px solid var(--accent)}
-footer{text-align:center;color:var(--muted);padding:25px;font-size:12px}
+.cart{position:fixed;bottom:12px;left:12px;right:12px;max-width:700px;margin:auto;background:var(--accent);color:#172114;padding:14px 18px;border-radius:16px;display:flex;justify-content:space-between;align-items:center;z-index:6;font-weight:900}
+.adminbox{background:var(--panel);border:1px solid var(--line);padding:17px;border-radius:17px;margin:14px 0}
+.tableitem{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:13px;border-bottom:1px solid var(--line)}
+a{color:var(--accent);overflow-wrap:anywhere}
+small{color:var(--muted)}
 </style>
 </head>
-
 <body>
+
 <header>
-<div class="logo">WASL<span>.</span> <small style="font-size:12px;color:var(--muted)">وصل</small></div>
-<div class="row">
-<button class="secondary" onclick="toggleTheme()">◐</button>
-<button class="secondary" onclick="showAdmin()">إدارة المطعم</button>
-</div>
+  <div class="logo">WASL<span>.</span> <small>وصل</small></div>
+  <div class="row">
+    <button class="secondary" onclick="openAdmin()">إدارة المطعم</button>
+  </div>
 </header>
 
 <main>
 <section id="customer">
-<div class="hero">
-<span class="pill">منيو رقمي • طلب عبر QR</span>
-<h1 id="restaurantName">فروج</h1>
-<p>أهلاً بيك! اختار وجبتك واطلب مباشرة من طاولتك. بدون انتظار وبدون قوائم ورقية.</p>
-<div class="row">
-<span class="pill">📍 بغداد</span>
-<span class="pill">💵 الأسعار بالدينار العراقي</span>
-<span class="pill">🟢 مفتوح تجريبياً</span>
-</div>
-</div>
+  <div class="hero">
+    <span class="pill">منيو رقمي • طلب عبر QR</span>
+    <h1 id="restaurantName">فروج</h1>
+    <p>أهلاً بيك! اختار وجبتك واطلب مباشرة من طاولتك. بدون انتظار وبدون قوائم ورقية.</p>
+    <span class="pill">📍 بغداد</span>
+    <span class="pill">💵 الأسعار بالدينار العراقي</span>
+    <span class="pill" id="tableStatus">🟢 مفتوح تجريبياً</span>
+    <div id="tableMessage" class="notice hidden"></div>
+  </div>
 
-<div class="section">
-<h2>الأقسام</h2>
-<div class="tabs" id="categories"></div>
-</div>
+  <div id="customerDetails" class="section">
+    <h2>بيانات الزبون</h2>
+    <input class="field" id="customerName" placeholder="اكتب اسمك">
+  </div>
 
-<div class="section">
-<div class="row" style="justify-content:space-between">
-<h2>قائمة الطعام</h2>
-<input id="search" class="field" style="max-width:230px;margin:0" placeholder="ابحث عن وجبة..." oninput="renderMenu()">
-</div>
-<div class="grid" id="menu">
-<p class="muted">جاري تحميل الوجبات...</p>
-</div>
-</div>
+  <div class="section">
+    <h2>الأقسام</h2>
+    <div class="tabs" id="categories"></div>
+  </div>
+
+  <div class="section">
+    <div class="row" style="justify-content:space-between">
+      <h2>قائمة الطعام</h2>
+      <input class="field" style="max-width:230px" id="search" placeholder="ابحث عن وجبة..." oninput="renderMenu()">
+    </div>
+    <div class="grid" id="menu">
+      <p class="muted">جاري تحميل الوجبات...</p>
+    </div>
+  </div>
 </section>
 
 <section id="admin" class="hidden">
-<div class="hero">
-<span class="pill">لوحة تحكم تجريبية</span>
-<h1>إدارة WASL</h1>
-<p>هذه لوحة أولية وليست لوحة إدارة محمية أو مرتبطة بإدارة قاعدة البيانات.</p>
-</div>
-<div class="tabs">
-<button onclick="adminTab('orders')">الطلبات</button>
-<button class="secondary" onclick="adminTab('menu')">إدارة المنيو</button>
-<button class="secondary" onclick="adminTab('settings')">إعدادات المطعم</button>
-<button class="secondary" onclick="showCustomer()">عرض المنيو</button>
-</div>
-<div id="adminContent"></div>
+  <div class="row" style="justify-content:space-between">
+    <h2>إدارة المطعم</h2>
+    <button class="secondary" onclick="closeAdmin()">رجوع للمنيو</button>
+  </div>
+
+  <div id="loginBox" class="adminbox">
+    <h3>تسجيل دخول المالك</h3>
+    <input class="field" id="email" type="email" placeholder="البريد الإلكتروني">
+    <input class="field" id="password" type="password" placeholder="كلمة المرور">
+    <button onclick="login()">دخول</button>
+    <p id="loginMessage" class="muted"></p>
+  </div>
+
+  <div id="dashboard" class="hidden">
+    <div class="notice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
+    <div class="row">
+      <button onclick="loadTables()">تحديث الطاولات</button>
+      <button class="secondary" onclick="logout()">تسجيل خروج</button>
+    </div>
+
+    <div class="adminbox">
+      <h3>إضافة طاولة</h3>
+      <input class="field" id="newTableNumber" placeholder="رقم الطاولة">
+      <input class="field" id="newCapacity" type="number" min="1" value="2" placeholder="عدد الأشخاص">
+      <button onclick="addTable()">إضافة الطاولة</button>
+      <p id="tableMessageAdmin" class="muted"></p>
+    </div>
+
+    <div class="adminbox">
+      <h3>الطاولات</h3>
+      <div id="tablesList" class="muted">جاري تحميل الطاولات...</div>
+    </div>
+  </div>
 </section>
 </main>
 
-<div id="cartbar" class="cartbar hidden">
-<strong id="cartSummary">0 عناصر</strong>
-<button onclick="checkout()">إرسال الطلب</button>
+<div class="cart" id="cartBar">
+  <span id="cartCount">السلة: 0</span>
+  <button onclick="showCart()">عرض السلة</button>
 </div>
 
-<footer>WASL © 2026 — منصة عراقية للمطاعم والمقاهي</footer>
-
 <script>
-// إعدادات Supabase
-const SUPABASE_URL="https://hcpcdfwojirtreydbdsb.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT";
+const SUPABASE_URL = "https://hcpcdfwojirtreydbdsb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT";
 
-let db=null;
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-if(window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY){
-  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-}
+const restaurantId = "6ecd5309-1b27-456b-b021-bb6b4f4f4731";
+const branchId = "b37f7788-9070-4151-b658-06bcc92ef2db";
 
-let items=[];
-let orders=[];
-let cart=[];
-let activeCat="الكل";
+let categories = [];
+let menuItems = [];
+let selectedCategory = "all";
+let cart = [];
+let currentTable = null;
+let currentUser = null;
 
-const restaurantId="6ecd5309-1b27-456b-b021-bb6b4f4f4731";
+const $ = id => document.getElementById(id);
 
-const money=n=>new Intl.NumberFormat("ar-IQ").format(n)+" د.ع";
+async function loadMenu() {
+  $("menu").innerHTML = '<p class="muted">جاري تحميل الوجبات...</p>';
 
-function toggleTheme(){
-  document.body.classList.toggle("light");
-}
+  const {data: cats, error: catError} = await db.rpc(
+    "get_public_categories",
+    {p_restaurant_id: restaurantId}
+  );
 
-function showAdmin(){
-  document.getElementById("customer").classList.add("hidden");
-  document.getElementById("admin").classList.remove("hidden");
-  adminTab("orders");
-}
-
-function showCustomer(){
-  document.getElementById("admin").classList.add("hidden");
-  document.getElementById("customer").classList.remove("hidden");
-}
-
-async function loadMenu(){
-  const menuElement=document.getElementById("menu");
-
-  if(!db){
-    menuElement.innerHTML='<p class="muted">تعذر الاتصال بقاعدة البيانات.</p>';
-    return;
+  if (catError) {
+    console.error(catError);
+    $("categories").innerHTML = '<span class="muted">تعذر تحميل الأقسام</span>';
+  } else {
+    categories = cats || [];
+    renderCategories();
   }
 
-  menuElement.innerHTML='<p class="muted">جاري تحميل الوجبات...</p>';
-
-  const {data:cats,error:catError}=await db
-  .rpc("get_public_categories", {
-    p_restaurant_id: restaurantId
-  });
-    .from("menu_categories")
-    .select("id,name")
-    .eq("restaurant_id",restaurantId);
-
-  if(catError){
-    console.error("Categories error:", JSON.stringify(catError, null, 2));
-
-menuElement.innerHTML =
-  '<pre style="white-space:pre-wrap;direction:ltr;text-align:left">' +
-  JSON.stringify(catError, null, 2) +
-  '</pre>';
-    menuElement.innerHTML='<p class="muted">الخطأ: '+catError.message+'</p>';
-    return;
-  }
-
-  const {data:foods,error:foodError}=await db
-  .from("menu_items")
-  .select("id,category_id,name,description,price,is_available")
-  .eq("restaurant_id",restaurantId)
-  .eq("is_available",true);
-
-if(foodError){
-  console.error("Menu error:",JSON.stringify(foodError,null,2));
-  menuElement.innerHTML='<pre style="white-space:pre-wrap;direction:ltr;text-align:left">'+JSON.stringify(foodError,null,2)+'</pre>';
-  return;
-}
+  const {data: foods, error: foodError} = await db
     .from("menu_items")
-    .select("id,category_id,name,description,price,is_available")
-    .eq("restaurant_id",restaurantId)
-    .eq("is_available",true);
+    .select("id,name,description,price,category_id,is_available")
+    .eq("restaurant_id", restaurantId)
+    .eq("is_available", true)
+    .order("created_at", {ascending: false});
 
-  if(foodError){
-    console.error("Menu error:",foodError);
-    menuElement.innerHTML='<p class="muted">تعذر تحميل الوجبات.</p>';
+  if (foodError) {
+    console.error(foodError);
+    $("menu").innerHTML = '<p class="muted">تعذر تحميل الوجبات. حاول تحديث الصفحة.</p>';
     return;
   }
 
-  items=(foods||[]).map(x=>({
-    id:x.id,
-    name:x.name,
-    desc:x.description||"",
-    price:Number(x.price),
-    cat:(cats||[]).find(c=>c.id===x.category_id)?.name||"عام",
-    emoji:"🍽️",
-    available:x.is_available
-  }));
-
-  activeCat="الكل";
+  menuItems = foods || [];
   renderMenu();
 }
 
-function renderMenu(){
-  const cats=["الكل",...new Set(items.map(x=>x.cat))];
-
-  document.getElementById("categories").innerHTML=
-    cats.map(c=>`<button class="${activeCat===c?'':'secondary'}" onclick="activeCat='${c}';renderMenu()">${c}</button>`).join("");
-
-  const q=(document.getElementById("search").value||"").trim();
-
-  const shown=items.filter(x=>
-    x.available &&
-    (activeCat==="الكل"||x.cat===activeCat) &&
-    x.name.includes(q)
-  );
-
-  document.getElementById("menu").innerHTML=
-    shown.map(x=>`
-      <article class="card">
-        <div class="food">
-          <div class="emoji">${x.emoji}</div>
-          <div style="flex:1">
-            <b>${x.name}</b>
-            <div class="muted" style="font-size:13px">${x.desc}</div>
-            <div class="price">${money(x.price)}</div>
-          </div>
-        </div>
-        <button style="width:100%;margin-top:13px" onclick="addCart('${x.id}')">أضف للسلة +</button>
-      </article>
-    `).join("") || '<p class="muted">ماكو أصناف تطابق البحث.</p>';
+function renderCategories() {
+  const html = [
+    `<button class="tab ${selectedCategory==="all"?"active":""}" onclick="selectCategory('all')">الكل</button>`,
+    ...categories.map(c =>
+      `<button class="tab ${selectedCategory===c.id?"active":""}" onclick="selectCategory('${c.id}')">${escapeHTML(c.name)}</button>`
+    )
+  ];
+  $("categories").innerHTML = html.join("");
 }
 
-function addCart(id){
-  const x=items.find(i=>String(i.id)===String(id));
+function selectCategory(id) {
+  selectedCategory = id;
+  renderCategories();
+  renderMenu();
+}
 
-  if(!x){
-    alert("تعذر العثور على الوجبة.");
+function renderMenu() {
+  const term = $("search").value.trim().toLowerCase();
+  const filtered = menuItems.filter(item => {
+    const categoryMatch = selectedCategory === "all" || item.category_id === selectedCategory;
+    const searchMatch = item.name.toLowerCase().includes(term);
+    return categoryMatch && searchMatch;
+  });
+
+  if (!filtered.length) {
+    $("menu").innerHTML = '<p class="muted">ماكو وجبات بهذا القسم حالياً.</p>';
     return;
   }
 
-  const found=cart.find(i=>String(i.id)===String(id));
+  $("menu").innerHTML = filtered.map(item => `
+    <div class="card">
+      <h3>${escapeHTML(item.name)}</h3>
+      <p class="muted">${escapeHTML(item.description || "")}</p>
+      <div class="price">${Number(item.price).toLocaleString("en-US")} د.ع</div>
+      <button onclick="addCart('${item.id}')">أضف للسلة</button>
+    </div>
+  `).join("");
+}
 
-  if(found){
-    found.qty++;
-  }else{
-    cart.push({...x,qty:1});
-  }
-
+function addCart(id) {
+  const item = menuItems.find(x => x.id === id);
+  if (!item) return;
+  const existing = cart.find(x => x.id === id);
+  if (existing) existing.quantity++;
+  else cart.push({id:item.id,name:item.name,price:Number(item.price),quantity:1});
   updateCart();
 }
 
-function updateCart(){
-  const count=cart.reduce((a,x)=>a+x.qty,0);
-  const total=cart.reduce((a,x)=>a+x.price*x.qty,0);
-
-  document.getElementById("cartbar").classList.toggle("hidden",!count);
-  document.getElementById("cartSummary").textContent=`${count} عناصر • ${money(total)}`;
+function updateCart() {
+  const count = cart.reduce((sum,x) => sum + x.quantity, 0);
+  $("cartCount").textContent = `السلة: ${count}`;
 }
 
-// إرسال الطلبات الحقيقي يحتاج إعداد آلية آمنة قبل تفعيله
-function checkout(){
-  if(!cart.length)return;
-
-  alert("استلام الطلبات قيد التجهيز. حالياً المنيو متصل بقاعدة البيانات، لكن إرسال الطلب لم يُفعّل بعد.");
-
+function showCart() {
+  if (!cart.length) {
+    alert("السلة فارغة");
+    return;
+  }
+  const lines = cart.map(x => `${x.name} × ${x.quantity} = ${(x.price*x.quantity).toLocaleString("en-US")} د.ع`);
+  const total = cart.reduce((sum,x) => sum + x.price*x.quantity, 0);
+  alert(lines.join("\n") + `\n\nالمجموع: ${total.toLocaleString("en-US")} د.ع\n\nإرسال الطلبات قيد التجهيز حالياً.`);
 }
 
-function adminTab(tab){
-  const el=document.getElementById("adminContent");
+async function detectTable() {
+  const params = new URLSearchParams(location.search);
+  const tableId = params.get("table");
 
-  if(tab==="orders"){
-    el.innerHTML=`
-      <h2>الطلبات الواردة</h2>
-      <div class="notice">ربط الطلبات بلوحة المطعم قيد التجهيز.</div>
-    `;
+  if (!tableId) {
+    $("tableMessage").textContent = "امسح رمز QR الخاص بالطاولة حتى نحدد مكانك.";
+    $("tableMessage").classList.remove("hidden");
+    return;
   }
 
-  if(tab==="menu"){
-    el.innerHTML=`
-      <h2>إدارة المنيو</h2>
-      <div class="notice">
-        الأصناف تُحمّل حالياً من Supabase.
-        إضافة الأصناف وتعديلها وحذفها من لوحة الإدارة سيتم تفعيلها بعد إعداد صلاحيات تسجيل الدخول.
-      </div>
-      <h3>الأصناف الحالية</h3>
-      ${items.map(x=>`
-        <div class="card row" style="margin:8px 0;justify-content:space-between">
-          <span>${x.emoji} ${x.name} — ${money(x.price)}</span>
+  const {data, error} = await db.rpc("get_public_table", {p_table_id: tableId});
+
+  if (error || !data || !data.length) {
+    $("tableMessage").textContent = "ما قدرنا نتعرف على الطاولة. تأكد من رمز QR.";
+    $("tableMessage").classList.remove("hidden");
+    return;
+  }
+
+  currentTable = data[0];
+  $("tableMessage").textContent = `أنت الآن على الطاولة رقم ${currentTable.table_number} ✅`;
+  $("tableMessage").classList.remove("hidden");
+  $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[char]));
+}
+
+function openAdmin() {
+  $("customer").classList.add("hidden");
+  $("admin").classList.remove("hidden");
+  checkSession();
+}
+
+function closeAdmin() {
+  $("admin").classList.add("hidden");
+  $("customer").classList.remove("hidden");
+}
+
+async function checkSession() {
+  const {data} = await db.auth.getSession();
+  currentUser = data.session?.user || null;
+  if (currentUser) await showDashboard();
+  else {
+    $("loginBox").classList.remove("hidden");
+    $("dashboard").classList.add("hidden");
+  }
+}
+
+async function login() {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  $("loginMessage").textContent = "جاري تسجيل الدخول...";
+
+  const {data, error} = await db.auth.signInWithPassword({email,password});
+  if (error) {
+    $("loginMessage").textContent = "فشل الدخول: " + error.message;
+    return;
+  }
+
+  currentUser = data.user;
+  await showDashboard();
+}
+
+async function showDashboard() {
+  $("loginBox").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  await loadTables();
+}
+
+async function logout() {
+  await db.auth.signOut();
+  currentUser = null;
+  $("dashboard").classList.add("hidden");
+  $("loginBox").classList.remove("hidden");
+}
+
+async function loadTables() {
+  $("tablesList").textContent = "جاري تحميل الطاولات...";
+
+  const {data,error} = await db
+    .from("dining_tables")
+    .select("id,table_number,capacity,branch_id")
+    .eq("restaurant_id",restaurantId)
+    .eq("branch_id",branchId)
+    .order("table_number");
+
+  if (error) {
+    $("tablesList").textContent = "تعذر تحميل الطاولات: " + error.message;
+    return;
+  }
+
+  if (!data.length) {
+    $("tablesList").textContent = "ماكو طاولات حالياً.";
+    return;
+  }
+
+  $("tablesList").innerHTML = data.map(t => {
+    const qrUrl = location.origin + location.pathname + "?table=" + t.id;
+    return `
+      <div class="tableitem">
+        <div>
+          <strong>طاولة ${escapeHTML(t.table_number)}</strong>
+          <small> • السعة: ${t.capacity}</small>
+          <div><a href="${qrUrl}" target="_blank">فتح رابط الطاولة</a></div>
         </div>
-      `).join("")}
-    `;
-  }
-
-  if(tab==="settings"){
-    el.innerHTML=`
-      <h2>إعدادات المطعم</h2>
-      <div class="card">
-        <p>اسم المطعم: فروج</p>
-        <div class="notice">
-          رابط QR التجريبي يمكن استخدامه مع ?table=1 أو ?table=2.
-          إعداد روابط QR الدائمة يأتي لاحقاً.
+        <div class="row">
+          <button class="secondary" onclick="copyTableLink('${qrUrl}')">نسخ QR link</button>
+          <button class="secondary" onclick="editTable('${t.id}','${escapeHTML(t.table_number)}',${t.capacity})">تعديل</button>
+          <button class="danger" onclick="deleteTable('${t.id}')">حذف</button>
         </div>
       </div>
     `;
+  }).join("");
+}
+
+async function addTable() {
+  const number = $("newTableNumber").value.trim();
+  const capacity = Number($("newCapacity").value);
+
+  if (!number || !Number.isInteger(capacity) || capacity < 1) {
+    $("tableMessageAdmin").textContent = "اكتب رقم الطاولة وسعة صحيحة.";
+    return;
+  }
+
+  const {error} = await db.from("dining_tables").insert({
+    restaurant_id: restaurantId,
+    branch_id: branchId,
+    table_number: number,
+    capacity
+  });
+
+  if (error) {
+    $("tableMessageAdmin").textContent = "تعذرت الإضافة: " + error.message;
+    return;
+  }
+
+  $("tableMessageAdmin").textContent = "تمت إضافة الطاولة.";
+  $("newTableNumber").value = "";
+  await loadTables();
+}
+
+async function editTable(id, oldNumber, oldCapacity) {
+  const number = prompt("رقم الطاولة:", oldNumber);
+  if (number === null) return;
+
+  const capacityText = prompt("سعة الطاولة:", String(oldCapacity));
+  if (capacityText === null) return;
+
+  const capacity = Number(capacityText);
+  if (!number.trim() || !Number.isInteger(capacity) || capacity < 1) {
+    alert("البيانات غير صحيحة.");
+    return;
+  }
+
+  const {error} = await db.from("dining_tables")
+    .update({table_number:number.trim(),capacity})
+    .eq("id",id)
+    .eq("restaurant_id",restaurantId);
+
+  if (error) {
+    alert("تعذر التعديل: " + error.message);
+    return;
+  }
+  await loadTables();
+}
+
+async function deleteTable(id) {
+  if (!confirm("متأكد تريد تحذف هاي الطاولة؟")) return;
+
+  const {error} = await db.from("dining_tables")
+    .delete()
+    .eq("id",id)
+    .eq("restaurant_id",restaurantId);
+
+  if (error) {
+    alert("تعذر الحذف: " + error.message);
+    return;
+  }
+  await loadTables();
+}
+
+async function copyTableLink(url) {
+  try {
+    await navigator.clipboard.writeText(url);
+    alert("تم نسخ رابط الطاولة.");
+  } catch {
+    prompt("انسخ الرابط:",url);
   }
 }
 
-// تحميل المنيو تلقائياً عند فتح الموقع
+detectTable();
 loadMenu();
-
 </script>
 </body>
 </html>
