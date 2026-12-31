@@ -309,6 +309,7 @@ async function showCart() {
     cart = [];
     updateCart();
     lastGuestOrder = {id: result.order_id, order_number: result.order_number};
+    attachExistingPushSubscription().catch(error => console.warn("Could not attach WASL push to new order:", error));
     try { localStorage.setItem(guestOrderStorageKey(), JSON.stringify(lastGuestOrder)); } catch (storageError) { console.warn("Could not save guest order locally:", storageError); }
     $("guestOrderTracking").classList.remove("hidden");
     $("guestOrderInfo").textContent = "تم استلام طلبك رقم " + result.order_number + ". جاري جلب الحالة...";
@@ -353,6 +354,25 @@ function guestOrderStorageKey() {
   return currentTable ? "wasl_last_order_" + currentTable.id : "wasl_last_order";
 }
 
+async function attachExistingPushSubscription() {
+  if (!lastGuestOrder || !currentTable || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return;
+  const {error} = await db.rpc("save_guest_push_subscription", {
+    p_order_id: lastGuestOrder.id,
+    p_table_id: currentTable.id,
+    p_subscription: subscription.toJSON()
+  });
+  if (error) throw error;
+  waslPushSubscribed = true;
+  const button = $("enableNotificationsBtn");
+  if (button) { button.textContent = "إشعارات WASL مفعّلة ✓"; button.disabled = true; }
+  const info = $("notificationPermissionInfo");
+  if (info) info.textContent = "إشعارات WASL مفعّلة لهذا الطلب.";
+}
+
 function restoreGuestOrderTracking() {
   if (!currentTable) return;
   try {
@@ -363,6 +383,7 @@ function restoreGuestOrderTracking() {
     lastGuestOrder = null;
   }
   if (!lastGuestOrder || !lastGuestOrder.id) return;
+  attachExistingPushSubscription().catch(error => console.warn("Could not restore WASL push subscription:", error));
   $("guestOrderTracking").classList.remove("hidden");
   $("guestOrderInfo").textContent = "طلبك رقم " + lastGuestOrder.order_number + " — جاري تحميل الحالة...";
   refreshGuestOrderStatus();
