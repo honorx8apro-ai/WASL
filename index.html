@@ -303,7 +303,7 @@ async function showCart() {
     $("guestOrderInfo").textContent = "تم استلام طلبك رقم " + result.order_number + ". جاري جلب الحالة...";
     await refreshGuestOrderStatus();
     startGuestOrderPolling();
-    alert("تم استلام طلبك بنجاح!\\nرقم الطلب: " + result.order_number + "\\nالمجموع: " + Number(result.total).toLocaleString("en-US") + " د.ع\\nشكراً لطلبك.");
+    alert("تم استلام طلبك بنجاح!\nرقم الطلب: " + result.order_number + "\nالمجموع: " + Number(result.total).toLocaleString("en-US") + " د.ع\nشكراً لطلبك.");
   } catch (error) {
     console.error("submit_guest_order:", error);
     alert("تعذر إرسال الطلب: " + (error.message || "حدث خطأ غير متوقع") + "\nحاول مرة ثانية.");
