@@ -476,11 +476,11 @@ async function enableGuestNotifications() {
     return;
   }
   if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-    info.textContent = "هذا المتصفح لا يدعم إشعارات Push. افتح الرابط من Google Chrome.";
+    setInfo("هذا المتصفح لا يدعم إشعارات Push. افتح الرابط من Google Chrome.");
     return;
   }
   if (!window.isSecureContext) {
-    info.textContent = "الإشعارات تحتاج فتح الموقع عبر HTTPS.";
+    setInfo("الإشعارات تحتاج فتح الموقع عبر HTTPS.");
     return;
   }
   setBusy(true);
