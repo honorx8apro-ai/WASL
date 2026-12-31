@@ -168,6 +168,7 @@ let currentUser = null;
 let guestOrderPoller = null;
 let lastGuestOrder = null;
 let waslServiceWorker = null;
+let waslAudioContext = null;
 let lastNotifiedStatus = null;
 
 const $ = id => document.getElementById(id);
@@ -401,6 +402,8 @@ async function enableGuestNotifications() {
   if (!window.isSecureContext) { info.textContent = "الإشعارات تحتاج فتح الموقع عبر اتصال آمن HTTPS."; return; }
   try {
     const permission = await Notification.requestPermission();
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) { waslAudioContext = new AudioContextClass(); await waslAudioContext.resume(); }
     if (permission !== "granted") { info.textContent = "لم يتم تفعيل الإشعارات. تقدر تفعّلها من إعدادات المتصفح."; return; }
     if ("serviceWorker" in navigator) {
       waslServiceWorker = await navigator.serviceWorker.register("./sw.js");
@@ -430,7 +433,9 @@ function playWaslTone() {
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
-    const audio = new AudioContextClass();
+    const audio = waslAudioContext || new AudioContextClass();
+    waslAudioContext = audio;
+    if (audio.state === "suspended") audio.resume();
     [880,1175].forEach((frequency,index) => {
       const oscillator = audio.createOscillator();
       const gain = audio.createGain();
