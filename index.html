@@ -73,6 +73,12 @@ small{color:var(--muted)}
       <button class="secondary" onclick="refreshGuestOrderStatus()">تحديث الحالة</button>
     </div>
     <p id="guestOrderInfo" class="muted">جاري تحميل حالة الطلب...</p>
+    <div class="notice" style="margin-top:14px">
+      <strong>🔔 خلي WASL ينبهك</strong>
+      <p>فعّل الإشعارات حتى يوصلك تنبيه ورنة عند تغيّر حالة طلبك.</p>
+      <button id="enableNotificationsBtn" onclick="enableGuestNotifications()">تفعيل إشعارات الطلب</button>
+      <small id="notificationPermissionInfo" style="display:block;margin-top:8px">الإشعارات تحتاج موافقتك، وقد تتأثر بإعدادات الهاتف.</small>
+    </div>
   </div>
 
   <div id="customerDetails" class="section">
@@ -161,6 +167,8 @@ let currentTable = null;
 let currentUser = null;
 let guestOrderPoller = null;
 let lastGuestOrder = null;
+let waslServiceWorker = null;
+let lastNotifiedStatus = null;
 
 const $ = id => document.getElementById(id);
 
@@ -378,6 +386,65 @@ async function refreshGuestOrderStatus() {
   }
   const labels = {pending:"جديد",accepted:"تم القبول",preparing:"قيد التحضير",ready:"جاهز للتقديم",completed:"مكتمل",cancelled:"ملغي"};
   info.textContent = "طلب رقم " + order.order_number + " — الحالة: " + (labels[order.status] || order.status);
+  const statusKey = "wasl_order_status_" + lastGuestOrder.id;
+  let previousStatus = null;
+  try { previousStatus = localStorage.getItem(statusKey); } catch (_) {}
+  if (previousStatus && previousStatus !== order.status) notifyGuestStatus(order, labels);
+  try { localStorage.setItem(statusKey, order.status); } catch (_) {}
+  lastNotifiedStatus = order.status;
+}
+
+async function enableGuestNotifications() {
+  const info = $("notificationPermissionInfo");
+  const button = $("enableNotificationsBtn");
+  if (!("Notification" in window)) { info.textContent = "هذا المتصفح لا يدعم إشعارات الهاتف."; return; }
+  if (!window.isSecureContext) { info.textContent = "الإشعارات تحتاج فتح الموقع عبر اتصال آمن HTTPS."; return; }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") { info.textContent = "لم يتم تفعيل الإشعارات. تقدر تفعّلها من إعدادات المتصفح."; return; }
+    if ("serviceWorker" in navigator) {
+      waslServiceWorker = await navigator.serviceWorker.register("./sw.js");
+      await navigator.serviceWorker.ready;
+    }
+    button.textContent = "الإشعارات مفعّلة ✓";
+    button.disabled = true;
+    info.textContent = "تم التفعيل. راح ننبهك عند تغيّر حالة الطلب ما دام المتصفح يسمح بالإشعارات.";
+    if (waslServiceWorker) await waslServiceWorker.showNotification("WASL | وصل", {body:"تم تفعيل إشعارات طلبك بنجاح ❤️", icon:"./wasl-icon.svg", badge:"./wasl-icon.svg", tag:"wasl-enabled"});
+    else new Notification("WASL | وصل", {body:"تم تفعيل إشعارات طلبك بنجاح ❤️"});
+  } catch (error) { console.error("enableGuestNotifications:", error); info.textContent = "تعذر التفعيل: " + (error.message || "حاول مرة ثانية."); }
+}
+
+async function notifyGuestStatus(order, labels) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const title = "WASL | تحديث طلبك";
+  const body = "طلب رقم " + order.order_number + ": " + (labels[order.status] || order.status);
+  try {
+    if (!waslServiceWorker && "serviceWorker" in navigator) waslServiceWorker = await navigator.serviceWorker.ready;
+    if (waslServiceWorker) await waslServiceWorker.showNotification(title, {body, icon:"./wasl-icon.svg", badge:"./wasl-icon.svg", tag:"wasl-order-" + lastGuestOrder.id, renotify:true, vibrate:[180,90,180], data:{url:location.href}});
+    else new Notification(title, {body});
+    playWaslTone();
+  } catch (error) { console.warn("Could not show WASL notification:", error); }
+}
+
+function playWaslTone() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    const audio = new AudioContextClass();
+    [880,1175].forEach((frequency,index) => {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.frequency.value = frequency;
+      oscillator.type = "sine";
+      gain.gain.setValueAtTime(0.0001, audio.currentTime + index*0.18);
+      gain.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + index*0.18 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + index*0.18 + 0.15);
+      oscillator.connect(gain); gain.connect(audio.destination);
+      oscillator.start(audio.currentTime + index*0.18);
+      oscillator.stop(audio.currentTime + index*0.18 + 0.16);
+    });
+    setTimeout(() => audio.close(), 700);
+  } catch (error) { console.warn("WASL sound unavailable:", error); }
 }
 
 function startGuestOrderPolling() {
