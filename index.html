@@ -434,17 +434,25 @@ async function refreshGuestOrderStatus() {
   lastNotifiedStatus = order.status;
 }
 
-function updateGuestNotificationPrompt() {
+async function updateGuestNotificationPrompt() {
   const prompt = $("guestNotificationPrompt");
   if (!prompt || !currentTable || !("Notification" in window)) return;
-  if (Notification.permission === "granted") {
-    prompt.classList.add("hidden");
-    if (lastGuestOrder) attachExistingPushSubscription().catch(error => console.warn("Could not bind WASL push:", error));
-    return;
-  }
   if (Notification.permission === "denied") {
     prompt.classList.add("hidden");
     return;
+  }
+  if (Notification.permission === "granted") {
+    try {
+      const registration = await navigator.serviceWorker.register("./sw.js");
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        prompt.classList.add("hidden");
+        if (lastGuestOrder) attachExistingPushSubscription().catch(error => console.warn("Could not bind WASL push:", error));
+        return;
+      }
+    } catch (error) {
+      console.warn("Could not inspect WASL push subscription:", error);
+    }
   }
   prompt.classList.remove("hidden");
 }
