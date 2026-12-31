@@ -41,6 +41,7 @@ h2{font-size:25px}
 .cart{position:fixed;bottom:12px;left:12px;right:12px;max-width:700px;margin:auto;background:var(--accent);color:#172114;padding:14px 18px;border-radius:16px;display:flex;justify-content:space-between;align-items:center;z-index:6;font-weight:900}
 .adminbox{background:var(--panel);border:1px solid var(--line);padding:17px;border-radius:17px;margin:14px 0}
 .tableitem{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:13px;border-bottom:1px solid var(--line)}
+.ordercard{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:14px;margin:12px 0}.orderhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}.orderitems{color:var(--muted);line-height:1.9;margin:10px 0}.orderstatus{max-width:240px}
 a{color:var(--accent);overflow-wrap:anywhere}
 small{color:var(--muted)}
 </style>
@@ -106,6 +107,12 @@ small{color:var(--muted)}
     <div class="row">
       <button onclick="loadTables()">تحديث الطاولات</button>
       <button class="secondary" onclick="logout()">تسجيل خروج</button>
+    </div>
+
+    <div class="adminbox">
+      <div class="row" style="justify-content:space-between"><h3>الطلبات الواردة</h3><button class="secondary" onclick="loadOrders()">تحديث الطلبات</button></div>
+      <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا.</p>
+      <div id="ordersList" class="muted">جاري تحميل الطلبات...</div>
     </div>
 
     <div class="adminbox">
@@ -359,7 +366,7 @@ async function login() {
 async function showDashboard() {
   $("loginBox").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
-  await loadTables();
+  await Promise.all([loadTables(), loadOrders()]);
 }
 
 async function logout() {
@@ -369,6 +376,34 @@ async function logout() {
   $("loginBox").classList.remove("hidden");
 }
 
+const ORDER_STATUSES = {pending:'جديد',accepted:'تم القبول',preparing:'قيد التحضير',ready:'جاهز للتقديم',completed:'مكتمل',cancelled:'ملغي'};
+
+async function loadOrders() {
+  const container = $('ordersList');
+  if (!container) return;
+  container.textContent = 'جاري تحميل الطلبات...';
+  const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price)').eq('restaurant_id',restaurantId).order('created_at',{ascending:false}).limit(50);
+  if (error) { container.textContent = 'تعذر تحميل الطلبات: ' + error.message; return; }
+  if (!data || !data.length) { container.textContent = 'ماكو طلبات واردة حالياً.'; return; }
+  container.innerHTML = data.map(order => {
+    const table = Array.isArray(order.dining_tables) ? order.dining_tables[0] : order.dining_tables;
+    const items = (order.order_items || []).map(item => escapeHTML(item.item_name) + ' × ' + Number(item.quantity) + ' — ' + (Number(item.unit_price)*Number(item.quantity)).toLocaleString('en-US') + ' د.ع').join('<br>');
+    const date = order.created_at ? new Date(order.created_at).toLocaleString('ar-IQ') : '';
+    const options = Object.entries(ORDER_STATUSES).map(entry => '<option value="' + entry[0] + '" ' + (order.status===entry[0]?'selected':'') + '>' + entry[1] + '</option>').join('');
+    return '<article class="ordercard"><div class="orderhead"><strong>طلب رقم ' + escapeHTML(order.order_number) + '</strong><span class="pill">' + escapeHTML(ORDER_STATUSES[order.status] || order.status) + '</span></div>' +
+      '<p class="muted">الزبون: ' + escapeHTML(order.customer_name || 'بدون اسم') + ' • الطاولة: ' + escapeHTML(table ? table.table_number : '—') + '</p>' +
+      '<div class="orderitems">' + (items || 'لا توجد تفاصيل للأصناف') + '</div>' +
+      '<div class="orderhead"><strong class="price">المجموع: ' + Number(order.total).toLocaleString('en-US') + ' د.ع</strong><small>' + escapeHTML(date) + '</small></div>' +
+      '<div class="row" style="margin-top:12px"><label>حالة الطلب</label><select class="field orderstatus" onchange="updateOrderStatus(\'' + order.id + '\',this.value)">' + options + '</select></div></article>';
+  }).join('');
+}
+
+async function updateOrderStatus(orderId,status) {
+  if (!Object.prototype.hasOwnProperty.call(ORDER_STATUSES,status)) return;
+  const {error} = await db.from('orders').update({status}).eq('id',orderId).eq('restaurant_id',restaurantId);
+  if (error) { alert('تعذر تحديث حالة الطلب: ' + error.message); await loadOrders(); return; }
+  await loadOrders();
+}
 async function loadTables() {
   $("tablesList").textContent = "جاري تحميل الطاولات...";
 
