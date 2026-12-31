@@ -233,14 +233,61 @@ function updateCart() {
   $("cartCount").textContent = `السلة: ${count}`;
 }
 
-function showCart() {
+let isSubmittingOrder = false;
+
+async function showCart() {
   if (!cart.length) {
     alert("السلة فارغة");
     return;
   }
-  const lines = cart.map(x => `${x.name} × ${x.quantity} = ${(x.price*x.quantity).toLocaleString("en-US")} د.ع`);
-  const total = cart.reduce((sum,x) => sum + x.price*x.quantity, 0);
-  alert(lines.join("\n") + `\n\nالمجموع: ${total.toLocaleString("en-US")} د.ع\n\nإرسال الطلبات قيد التجهيز حالياً.`);
+
+  if (!currentTable) {
+    alert("حتى ترسل الطلب، امسح رمز QR الخاص بالطاولة أولاً.");
+    return;
+  }
+
+  const customerName = $("customerName").value.trim();
+  if (customerName.length < 2 || customerName.length > 80) {
+    $("customerName").focus();
+    alert("يرجى كتابة اسمك بشكل صحيح (من حرفين إلى 80 حرفاً).");
+    return;
+  }
+
+  const lines = cart.map(x => x.name + " × " + x.quantity + " = " + (x.price*x.quantity).toLocaleString("en-US") + " د.ع");
+  const estimatedTotal = cart.reduce((sum,x) => sum + x.price*x.quantity, 0);
+  const summary = lines.join("\n") + "\n\nالمجموع التقريبي: " + estimatedTotal.toLocaleString("en-US") + " د.ع";
+
+  if (!confirm(summary + "\n\nتأكيد إرسال الطلب للمطعم؟")) return;
+  if (isSubmittingOrder) return;
+
+  isSubmittingOrder = true;
+  $("cartCount").textContent = "جاري إرسال الطلب...";
+  try {
+    const {data, error} = await db.rpc("submit_guest_order", {
+      p_restaurant_id: restaurantId,
+      p_branch_id: branchId,
+      p_table_id: currentTable.id,
+      p_customer_name: customerName,
+      p_items: cart.map(item => ({id:item.id, quantity:item.quantity}))
+    });
+
+    if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result || !result.order_id) {
+      throw new Error("لم يصل تأكيد الطلب من الخادم.");
+    }
+
+    cart = [];
+    updateCart();
+    alert("تم استلام طلبك بنجاح!\nرقم الطلب: " + result.order_number + "\nالمجموع: " + Number(result.total).toLocaleString("en-US") + " د.ع\nشكراً لطلبك.");
+  } catch (error) {
+    console.error("submit_guest_order:", error);
+    alert("تعذر إرسال الطلب: " + (error.message || "حدث خطأ غير متوقع") + "\nحاول مرة ثانية.");
+    updateCart();
+  } finally {
+    isSubmittingOrder = false;
+  }
 }
 
 async function detectTable() {
