@@ -315,8 +315,8 @@ const SUPABASE_ANON_KEY = "sb_publishable_dI95pLXmERfLtJbRbI3LaA_f_kAK-OT";
 const WASL_VAPID_PUBLIC_KEY = "BHYmZXlaaR5EpNyya2xB8hDlfawEUDCrYcnRPdqj7WUzka5FKisGwp1GW4YJES2rzvklzjynpsGvdr-akwj2ACo";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const restaurantId = "6ecd5309-1b27-456b-b021-bb6b4f4f4731";
-const branchId = "b37f7788-9070-4151-b658-06bcc92ef2db";
+let restaurantId = "6ecd5309-1b27-456b-b021-bb6b4f4f4731";
+let branchId = "b37f7788-9070-4151-b658-06bcc92ef2db";
 
 let categories = [];
 let menuItems = [];
@@ -839,6 +839,33 @@ async function login() {
 }
 
 
+async function resolveOwnerWorkspace() {
+  if (!currentUser?.id) throw new Error("انتهت جلسة الدخول. سجل دخولك من جديد.");
+
+  const {data: memberships, error: membershipError} = await db
+    .from("restaurant_members")
+    .select("restaurant_id,role,created_at")
+    .eq("user_id", currentUser.id)
+    .order("created_at", {ascending:true});
+
+  if (membershipError) throw new Error("تعذر تحديد المطعم المرتبط بالحساب: " + membershipError.message);
+  if (!memberships?.length) throw new Error("هذا الحساب غير مرتبط بأي مطعم. تواصل مع إدارة WASL لربط الحساب.");
+
+  // Use the first assigned restaurant as the active workspace.
+  restaurantId = memberships[0].restaurant_id;
+
+  const {data: branches, error: branchError} = await db
+    .from("branches")
+    .select("id")
+    .eq("restaurant_id", restaurantId)
+    .order("created_at", {ascending:true})
+    .limit(1);
+
+  if (branchError) throw new Error("تعذر تحميل فرع المطعم: " + branchError.message);
+  if (!branches?.length) throw new Error("هذا المطعم لا يحتوي على فرع بعد.");
+  branchId = branches[0].id;
+}
+
 async function loadRestaurantDisplayName() {
   const {data,error} = await db.from("restaurants").select("name").eq("id",restaurantId).maybeSingle();
   if (error) { console.warn("تعذر تحميل اسم المطعم:", error.message); return; }
@@ -846,6 +873,15 @@ async function loadRestaurantDisplayName() {
 }
 
 async function showDashboard() {
+  try {
+    await resolveOwnerWorkspace();
+  } catch (error) {
+    $("dashboard").classList.add("hidden");
+    $("loginBox").classList.remove("hidden");
+    $("loginMessage").textContent = error.message;
+    return;
+  }
+
   $("loginBox").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
   await Promise.all([loadTables(), loadOrders(), loadRestaurantDisplayName()]);
