@@ -1039,6 +1039,7 @@ async function loadRestaurantDisplayName() {
   await ensureBusinessCategories();
   renderMenuManagementLabels();
   await loadOwnerMenu();
+  renderOwnerOrders();
 }
 
 function businessCategoryDefaults() {
