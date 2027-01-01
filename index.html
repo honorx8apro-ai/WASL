@@ -236,7 +236,17 @@ button:hover:after{left:135%}
     <input class="field" id="email" type="email" placeholder="البريد الإلكتروني">
     <input class="field" id="password" type="password" placeholder="كلمة المرور">
     <button onclick="login()">دخول</button>
+    <button type="button" class="secondary" onclick="sendPasswordReset()">نسيت كلمة المرور؟</button>
     <p id="loginMessage" class="muted"></p>
+  </div>
+
+  <div id="passwordRecoveryBox" class="adminbox hidden">
+    <h3>تعيين كلمة مرور جديدة</h3>
+    <p class="muted">اكتب كلمة المرور الجديدة بعد فتح رابط الاستعادة الذي وصلك على بريدك.</p>
+    <input class="field" id="newOwnerPassword" type="password" minlength="6" placeholder="كلمة المرور الجديدة">
+    <input class="field" id="confirmOwnerPassword" type="password" minlength="6" placeholder="تأكيد كلمة المرور">
+    <button onclick="saveNewOwnerPassword()">حفظ كلمة المرور</button>
+    <p id="passwordRecoveryMessage" class="muted"></p>
   </div>
 
   <div id="dashboard" class="hidden">
@@ -918,6 +928,57 @@ async function checkSession() {
     $("dashboard").classList.add("hidden");
   }
 }
+
+async function sendPasswordReset() {
+  const email = $("email").value.trim();
+  const message = $("loginMessage");
+  if (!email) {
+    message.textContent = "اكتب البريد الإلكتروني أولاً حتى نرسل رابط الاستعادة.";
+    $("email").focus();
+    return;
+  }
+  message.textContent = "جاري إرسال رابط استعادة كلمة المرور...";
+  const redirectTo = window.location.origin + window.location.pathname;
+  const {error} = await db.auth.resetPasswordForEmail(email, {redirectTo});
+  message.textContent = error
+    ? "تعذر إرسال رابط الاستعادة: " + error.message
+    : "إذا كان البريد مسجلاً، راح توصلك رسالة استعادة. افحص الوارد والرسائل غير المرغوب بها.";
+}
+
+async function saveNewOwnerPassword() {
+  const password = $("newOwnerPassword").value;
+  const confirm = $("confirmOwnerPassword").value;
+  const message = $("passwordRecoveryMessage");
+  if (password.length < 6) {
+    message.textContent = "كلمة المرور لازم تكون 6 أحرف أو أكثر.";
+    return;
+  }
+  if (password !== confirm) {
+    message.textContent = "كلمتا المرور غير متطابقتين.";
+    return;
+  }
+  message.textContent = "جاري تحديث كلمة المرور...";
+  const {error} = await db.auth.updateUser({password});
+  if (error) {
+    message.textContent = "تعذر تحديث كلمة المرور: " + error.message;
+    return;
+  }
+  message.textContent = "تم تحديث كلمة المرور. تگدر هسه تسجل دخولك.";
+  $("passwordRecoveryBox").classList.add("hidden");
+  $("loginBox").classList.remove("hidden");
+  $("password").value = "";
+  await db.auth.signOut();
+}
+
+db.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") {
+    $("loginBox").classList.add("hidden");
+    $("dashboard").classList.add("hidden");
+    $("passwordRecoveryBox").classList.remove("hidden");
+    $("admin").classList.remove("hidden");
+    $("customer").classList.add("hidden");
+  }
+});
 
 async function login() {
   const email = $("email").value.trim();
