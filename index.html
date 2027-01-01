@@ -889,6 +889,15 @@ async function resolveOwnerWorkspace() {
   if (branchError) throw new Error("تعذر تحميل فرع المطعم: " + branchError.message);
   if (!branches?.length) throw new Error("هذا المطعم لا يحتوي على فرع بعد.");
   branchId = branches[0].id;
+
+  const {data: restaurant, error: restaurantError} = await db
+    .from("restaurants")
+    .select("name,slug")
+    .eq("id", restaurantId)
+    .maybeSingle();
+  if (restaurantError || !restaurant) throw new Error("تعذر تحميل بيانات المطعم المرتبط بالحساب.");
+  restaurantDisplayName = (restaurant.name || "").trim() || "المطعم";
+  if (restaurant.slug) restaurantSlug = restaurant.slug;
 }
 
 async function loadRestaurantDisplayName() {
