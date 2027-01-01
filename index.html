@@ -260,6 +260,19 @@ button:hover:after{left:135%}
     <div class="adminbox">
       <div class="row" style="justify-content:space-between"><h3>الطلبات الواردة</h3><button class="secondary" onclick="loadOrders()">تحديث الطلبات</button></div>
       <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا. يتم تحديث القائمة تلقائياً.</p>
+      <div class="row" style="margin:12px 0">
+        <input class="field" id="ownerOrderSearch" style="flex:1;min-width:160px;margin:0" placeholder="ابحث برقم الطلب أو اسم الزبون أو الطاولة..." oninput="renderOwnerOrders()">
+        <select class="field" id="ownerOrderFilter" style="max-width:190px;margin:0" onchange="renderOwnerOrders()">
+          <option value="all">كل الطلبات</option>
+          <option value="pending">الطلبات الجديدة</option>
+          <option value="accepted">تم القبول</option>
+          <option value="preparing">قيد التحضير</option>
+          <option value="ready">جاهزة للتقديم</option>
+          <option value="completed">المكتملة</option>
+          <option value="cancelled">الملغية</option>
+        </select>
+      </div>
+      <small id="ownerOrderCount" class="muted">كل الطلبات</small>
       <div class="notice" style="margin:10px 0">
         <strong>🔊 تنبيه صوت الطلبات</strong>
         <p id="ownerSoundInfo" class="muted" style="margin:7px 0">الصوت غير مفعّل بعد. اضغط الزر واسمح للمتصفح بتشغيل الصوت.</p>
@@ -322,6 +335,7 @@ let ownerKnownOrderIds = null;
 let ownerSoundEnabled = false;
 let ownerSoundStyle = "bell";
 let waslNewOrderIds = new Set();
+let cachedOwnerOrders = [];
 
 const $ = id => document.getElementById(id);
 
@@ -850,6 +864,7 @@ async function loadOrders() {
   const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price)').eq('restaurant_id',restaurantId).order('created_at',{ascending:false});
   if (error) { container.textContent = 'تعذر تحميل الطلبات: ' + error.message; return; }
   const orders = data || [];
+  cachedOwnerOrders = orders;
   updateDashboardStats(orders);
   const currentIds = new Set(orders.map(order => order.id));
   if (ownerKnownOrderIds === null) {
@@ -867,8 +882,26 @@ async function loadOrders() {
     }
     ownerKnownOrderIds = currentIds;
   }
-  if (!orders.length) { container.textContent = 'ماكو طلبات واردة حالياً.'; return; }
-  container.innerHTML = orders.map(order => {
+  renderOwnerOrders();
+}
+
+function renderOwnerOrders() {
+  const container = $('ordersList');
+  if (!container) return;
+  const filter = $('ownerOrderFilter')?.value || 'all';
+  const term = ($('ownerOrderSearch')?.value || '').trim().toLowerCase();
+  const filtered = cachedOwnerOrders.filter(order => {
+    if (filter !== 'all' && order.status !== filter) return false;
+    const table = Array.isArray(order.dining_tables) ? order.dining_tables[0] : order.dining_tables;
+    const searchable = [order.order_number, order.customer_name, table?.table_number]
+      .map(value => String(value ?? '').toLowerCase()).join(' ');
+    return !term || searchable.includes(term);
+  });
+  const count = $('ownerOrderCount');
+  if (count) count.textContent = 'عرض ' + filtered.length.toLocaleString('en-US') + ' من ' + cachedOwnerOrders.length.toLocaleString('en-US') + ' طلب';
+  if (!cachedOwnerOrders.length) { container.textContent = 'ماكو طلبات واردة حالياً.'; return; }
+  if (!filtered.length) { container.textContent = 'ماكو طلبات تطابق البحث أو الفلتر.'; return; }
+  container.innerHTML = filtered.map(order => {
     const table = Array.isArray(order.dining_tables) ? order.dining_tables[0] : order.dining_tables;
     const items = (order.order_items || []).map(item => escapeHTML(item.item_name) + ' × ' + Number(item.quantity) + ' — ' + (Number(item.unit_price)*Number(item.quantity)).toLocaleString('en-US') + ' د.ع').join('<br>');
     const date = order.created_at ? new Date(order.created_at).toLocaleString('ar-IQ') : '';
