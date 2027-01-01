@@ -241,12 +241,21 @@ button:hover:after{left:135%}
 
   <div id="dashboard" class="hidden">
     <div class="notice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
-    <div id="platformAdminGate" class="adminbox hidden">
-      <h3>إدارة التطبيق</h3>
-      <p class="muted">هذه المنطقة خاصة بمدير نظام WASL. أدخل رمز الدخول المكوّن من 4 أرقام.</p>
-      <input class="field" id="platformAdminPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="رمز إدارة التطبيق">
-      <button onclick="unlockPlatformAdmin()">دخول إدارة التطبيق</button>
-      <p id="platformAdminGateMessage" class="muted"></p>
+    <div id="platformAdminGate" class="adminbox hidden" style="position:relative;margin-top:38px;border:1px solid #42e8ff70;background:linear-gradient(145deg,#0b1428,#172443);box-shadow:0 0 28px #42e8ff18">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h3 style="margin:0">إدارة التطبيق</h3>
+          <small>منطقة مستقلة خاصة بمدير WASL فقط</small>
+        </div>
+        <button class="secondary" onclick="showPlatformAdminPin()">فتح الإدارة</button>
+      </div>
+      <div id="platformAdminPinBox" class="hidden" style="margin-top:12px">
+        <p class="muted">أدخل رمز الدخول المكوّن من 4 أرقام.</p>
+        <input class="field" id="platformAdminPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="رمز إدارة التطبيق">
+        <button onclick="unlockPlatformAdmin()">تأكيد الرمز</button>
+        <button class="secondary" onclick="hidePlatformAdminPin()">إلغاء</button>
+        <p id="platformAdminGateMessage" class="muted"></p>
+      </div>
     </div>
     <div id="platformAdminPanel" class="adminbox hidden">
       <h3>إدارة مطاعم WASL</h3>
@@ -921,6 +930,16 @@ async function resolveOwnerWorkspace() {
   if (restaurant.slug) restaurantSlug = restaurant.slug;
 }
 
+function showPlatformAdminPin() {
+  $("platformAdminPinBox").classList.remove("hidden");
+  $("platformAdminPin").focus();
+}
+function hidePlatformAdminPin() {
+  $("platformAdminPinBox").classList.add("hidden");
+  $("platformAdminPin").value = "";
+  $("platformAdminGateMessage").textContent = "";
+}
+
 async function unlockPlatformAdmin() {
   const pin = $("platformAdminPin").value.trim();
   const message = $("platformAdminGateMessage");
@@ -936,7 +955,7 @@ async function unlockPlatformAdmin() {
     return;
   }
   platformAdminPin = pin;
-  $("platformAdminGate").classList.add("hidden");
+  $("platformAdminPinBox").classList.add("hidden");
   $("platformAdminPanel").classList.remove("hidden");
   $("platformAdminGateMessage").textContent = "";
   $("platformAdminPin").value = "";
@@ -993,6 +1012,7 @@ async function showDashboard() {
   const isPlatformAdmin = adminProfile?.is_platform_admin === true;
   platformAdminPin = "";
   $("platformAdminPanel").classList.add("hidden");
+  $("platformAdminPinBox").classList.add("hidden");
   $("platformAdminGate").classList.toggle("hidden", !isPlatformAdmin);
 
   if (isPlatformAdmin) {
