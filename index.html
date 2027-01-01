@@ -258,8 +258,8 @@ button:hover:after{left:135%}
       </div>
     </div>
     <div id="platformAdminPanel" class="adminbox hidden">
-      <h3>إدارة مطاعم WASL</h3>
-      <p class="muted">هذا القسم خاص بمدير النظام. من هنا تضيف مطعماً جديداً وتنشئ فرعه الأول.</p>
+      <h3>إدارة الأماكن في WASL</h3>
+      <p class="muted">هذا القسم خاص بمدير النظام. من هنا تضيف مطعماً أو كوفي وتُنشئ فرعه الأول.</p>
       <input class="field" id="newRestaurantName" placeholder="اسم المطعم أو الكوفي">
       <label for="newRestaurantType" class="muted">نوع النشاط</label>
       <select class="field" id="newRestaurantType">
@@ -980,14 +980,14 @@ async function createRestaurantFromAdmin() {
     message.textContent = "اكتب اسم المكان واسم الفرع الأول.";
     return;
   }
-  message.textContent = "جاري إنشاء المطعم...";
+  message.textContent = "جاري إنشاء المكان...";
   const {data,error} = await db.rpc("admin_create_restaurant", {
     p_name:name, p_slug:slug, p_branch_name:branchName,
     p_owner_email:ownerEmail || null, p_phone:phone || null,
     p_admin_pin:platformAdminPin, p_business_type:businessType
   });
   if (error) {
-    message.textContent = "تعذر إنشاء المطعم: " + error.message;
+    message.textContent = "تعذر إنشاء المكان: " + error.message;
     return;
   }
   const ownerText = data.owner_linked
