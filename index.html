@@ -705,14 +705,14 @@ async function enableOwnerSound() {
     ownerSoundEnabled = true;
     if (info) info.textContent = "تم تفعيل صوت WASL. سيصدر تنبيه عند وصول طلب جديد ما دامت لوحة الإدارة مفتوحة.";
     if (button) { button.textContent = "الصوت مفعّل ✓"; button.classList.add("secondary"); }
-    await playWaslTone();
+    await playWaslTone("owner");
   } catch (error) {
     console.warn("Could not enable WASL owner sound:", error);
     if (info) info.textContent = "ما اشتغل الصوت. ارفع صوت الوسائط واسمح بالصوت للموقع ثم اضغط الزر مرة ثانية.";
   }
 }
 
-async function playWaslTone() {
+async function playWaslTone(profile = "customer") {
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
@@ -721,8 +721,14 @@ async function playWaslTone() {
     if (audio.state === "suspended") await audio.resume();
     if (audio.state !== "running") return;
 
-    // WASL signature chime: three bright notes with a short resolving pair.
-    const notes = [
+    // Customers hear the original bright chime; owners hear a distinct double-pulse alert.
+    const ownerTone = profile === "owner";
+    const notes = ownerTone ? [
+      {f:587, t:0, d:0.16},
+      {f:440, t:0.20, d:0.16},
+      {f:587, t:0.52, d:0.16},
+      {f:784, t:0.73, d:0.34}
+    ] : [
       {f:784, t:0, d:0.22},
       {f:988, t:0.19, d:0.22},
       {f:1175, t:0.38, d:0.34},
@@ -733,7 +739,7 @@ async function playWaslTone() {
       const osc = audio.createOscillator();
       const gain = audio.createGain();
       const startAt = audio.currentTime + note.t;
-      osc.type = "triangle";
+      osc.type = ownerTone ? "sine" : "triangle";
       osc.frequency.setValueAtTime(note.f, startAt);
       gain.gain.setValueAtTime(0.0001, startAt);
       gain.gain.exponentialRampToValueAtTime(0.42, startAt + 0.025);
@@ -833,7 +839,7 @@ async function loadOrders() {
         alertBox.textContent = '🔔 وصل ' + arrived.length + ' طلب جديد! ' + arrived.map(order => 'رقم ' + order.order_number + ' من ' + (order.customer_name || 'زبون')).join('، ');
         alertBox.classList.remove('hidden');
       }
-      if (ownerSoundEnabled) playWaslTone();
+      if (ownerSoundEnabled) playWaslTone("owner");
     }
     ownerKnownOrderIds = currentIds;
   }
