@@ -161,7 +161,7 @@ button:hover:after{left:135%}
 <header>
   <div class="logo">WASL<span>.</span> <small>وصل</small></div>
   <div class="row">
-    <button class="secondary" onclick="openAdmin()">إدارة المطعم</button>
+    <button type="button" class="secondary" id="openAdminButton" onclick="window.openAdmin()">إدارة المطعم</button>
   </div>
 </header>
 
@@ -894,6 +894,8 @@ function openAdmin() {
   $("admin").classList.remove("hidden");
   checkSession();
 }
+
+window.openAdmin = openAdmin;
 
 function closeAdmin() {
   $("admin").classList.add("hidden");
