@@ -247,7 +247,7 @@ button:hover:after{left:135%}
           <h3 style="margin:0">إدارة التطبيق</h3>
           <small>منطقة مستقلة خاصة بمدير WASL فقط</small>
         </div>
-        <button class="secondary" onclick="showPlatformAdminPin()">فتح الإدارة</button>
+        <button type="button" class="secondary" onclick="window.showPlatformAdminPin()">فتح الإدارة</button>
       </div>
       <div id="platformAdminPinBox" class="hidden" style="margin-top:12px">
         <p class="muted">أدخل رمز الدخول المكوّن من 4 أرقام.</p>
@@ -966,6 +966,8 @@ function showPlatformAdminPin() {
   $("platformAdminPinBox").classList.remove("hidden");
   $("platformAdminPin").focus();
 }
+window.showPlatformAdminPin = showPlatformAdminPin;
+
 function hidePlatformAdminPin() {
   $("platformAdminPinBox").classList.add("hidden");
   $("platformAdminPin").value = "";
