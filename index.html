@@ -1021,9 +1021,6 @@ async function resolveOwnerWorkspace() {
   if (membershipError) throw new Error("تعذر تحديد المطعم المرتبط بالحساب: " + membershipError.message);
   if (!memberships?.length) throw new Error("هذا الحساب غير مرتبط بأي مطعم. تواصل مع إدارة WASL لربط الحساب.");
 
-  ownerCanManageBranches = memberships.some(item =>
-    item.restaurant_id === restaurantId && ["owner","admin","manager"].includes(item.role)
-  );
   const restaurantIds = [...new Set(memberships.map(item => item.restaurant_id).filter(Boolean))];
   const {data: assignedRestaurants, error: restaurantsError} = await db
     .from("restaurants")
@@ -1035,6 +1032,9 @@ async function resolveOwnerWorkspace() {
 
   if (!restaurantIds.includes(restaurantId)) restaurantId = restaurantIds[0];
   if (!restaurantId) restaurantId = restaurantIds[0];
+  ownerCanManageBranches = memberships.some(item =>
+    item.restaurant_id === restaurantId && ["owner","admin","manager"].includes(item.role)
+  );
 
   const switcher = $("ownerWorkspaceSwitcher");
   const workspaceSelect = $("ownerWorkspaceSelect");
