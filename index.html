@@ -94,7 +94,9 @@ small{color:var(--muted)}
 
   <div id="customerDetails" class="section">
     <h2>بيانات الزبون</h2>
-    <input class="field" id="customerName" placeholder="اكتب اسمك">
+    <input class="field" id="customerName" placeholder="اكتب اسمك" autocomplete="name">
+    <input class="field" id="guestTableNumber" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="اكتب رقم الطاولة" autocomplete="off" oninput="currentTable=null">
+    <small class="muted">امسح باركود المطعم مرة واحدة، وبعدها اكتب رقم طاولتك هنا.</small>
   </div>
 
   <div class="section">
@@ -280,16 +282,36 @@ async function showCart() {
     return;
   }
 
-  if (!currentTable) {
-    alert("حتى ترسل الطلب، امسح رمز QR الخاص بالطاولة أولاً.");
-    return;
-  }
-
   const customerName = $("customerName").value.trim();
   if (customerName.length < 2 || customerName.length > 80) {
     $("customerName").focus();
     alert("يرجى كتابة اسمك بشكل صحيح (من حرفين إلى 80 حرفاً).");
     return;
+  }
+
+  const tableNumber = $("guestTableNumber").value.trim();
+  if (!tableNumber || !/^[0-9]+$/.test(tableNumber)) {
+    $("guestTableNumber").focus();
+    alert("اكتب رقم الطاولة بشكل صحيح.");
+    return;
+  }
+
+  if (!currentTable || String(currentTable.table_number) !== tableNumber) {
+    const {data: tableData, error: tableError} = await db.rpc("get_public_table_by_number", {p_table_number: tableNumber});
+    if (tableError) {
+      console.error("get_public_table_by_number:", tableError);
+      alert("تعذر التحقق من رقم الطاولة. حاول مرة ثانية.");
+      return;
+    }
+    if (!data || !tableData || !tableData.length) {
+      alert("رقم الطاولة غير موجود. تأكد من الرقم أو اسأل موظف المطعم.");
+      $("guestTableNumber").focus();
+      return;
+    }
+    currentTable = tableData[0];
+    $("tableMessage").textContent = `أنت الآن على الطاولة رقم ${currentTable.table_number} ✅`;
+    $("tableMessage").classList.remove("hidden");
+    $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
   }
 
   const lines = cart.map(x => x.name + " × " + x.quantity + " = " + (x.price*x.quantity).toLocaleString("en-US") + " د.ع");
@@ -341,7 +363,7 @@ async function detectTable() {
   const tableId = params.get("table");
 
   if (!tableId) {
-    $("tableMessage").textContent = "امسح رمز QR الخاص بالطاولة حتى نحدد مكانك.";
+    $("tableMessage").textContent = "أهلاً بيك! اكتب رقم طاولتك في بيانات الزبون حتى نربط طلبك بيها.";
     $("tableMessage").classList.remove("hidden");
     return;
   }
@@ -355,6 +377,7 @@ async function detectTable() {
   }
 
   currentTable = data[0];
+  $("guestTableNumber").value = String(currentTable.table_number);
   $("tableMessage").textContent = `أنت الآن على الطاولة رقم ${currentTable.table_number} ✅`;
   $("tableMessage").classList.remove("hidden");
   $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
