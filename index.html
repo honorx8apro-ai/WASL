@@ -292,6 +292,31 @@ button:hover:after{left:135%}
       <small class="muted">تتحدث الأرقام تلقائياً مع تحديث الطلبات.</small>
     </div>
 
+    <div class="adminbox" id="menuManagementBox">
+      <h3 id="menuManagementTitle">إدارة المنيو</h3>
+      <p class="muted" id="menuManagementHint">أضف الأقسام والأصناف وحدّث الأسعار والتوفر.</p>
+      <div class="notice">
+        <strong>إضافة قسم جديد</strong>
+        <div class="row">
+          <input class="field" id="newMenuCategoryName" placeholder="اسم القسم">
+          <button onclick="addMenuCategory()">إضافة القسم</button>
+        </div>
+      </div>
+      <div class="notice">
+        <strong>إضافة صنف للمنيو</strong>
+        <input class="field" id="newMenuItemName" placeholder="اسم الصنف أو النكهة">
+        <textarea class="field" id="newMenuItemDescription" rows="2" placeholder="وصف مختصر (اختياري)"></textarea>
+        <div class="row">
+          <input class="field" id="newMenuItemPrice" type="number" min="0" step="250" placeholder="السعر بالدينار">
+          <select class="field" id="newMenuItemCategory"></select>
+        </div>
+        <button onclick="addMenuItem()">حفظ الصنف</button>
+        <p id="menuManagementMessage" class="muted"></p>
+      </div>
+      <div id="ownerMenuCategories"></div>
+      <div id="ownerMenuItems"></div>
+    </div>
+
     <div class="adminbox">
       <div class="row" style="justify-content:space-between"><h3>الطلبات الواردة</h3><button class="secondary" onclick="loadOrders()">تحديث الطلبات</button></div>
       <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا. يتم تحديث القائمة تلقائياً.</p>
@@ -372,6 +397,7 @@ let ownerSoundStyle = "bell";
 let waslNewOrderIds = new Set();
 let cachedOwnerOrders = [];
 let restaurantDisplayName = "المطعم";
+let restaurantBusinessType = "restaurant";
 let platformAdminPin = "";
 
 const $ = id => document.getElementById(id);
@@ -1005,10 +1031,137 @@ async function createRestaurantFromAdmin() {
 }
 
 async function loadRestaurantDisplayName() {
-  const {data,error} = await db.from("restaurants").select("name,slug").eq("id",restaurantId).maybeSingle();
-  if (error) { console.warn("تعذر تحميل اسم المطعم:", error.message); return; }
-  restaurantDisplayName = (data?.name || "").trim() || "المطعم";
+  const {data,error} = await db.from("restaurants").select("name,slug,business_type").eq("id",restaurantId).maybeSingle();
+  if (error) { console.warn("تعذر تحميل بيانات المكان:", error.message); return; }
+  restaurantDisplayName = (data?.name || "").trim() || "المكان";
+  restaurantBusinessType = data?.business_type || "restaurant";
   if (data?.slug) restaurantSlug = data.slug;
+  await ensureBusinessCategories();
+  renderMenuManagementLabels();
+  await loadOwnerMenu();
+}
+
+function businessCategoryDefaults() {
+  const restaurant = ["الوجبات الرئيسية","المقبلات","المشروبات","الحلويات"];
+  const cafe = ["القهوة الساخنة","المشروبات الباردة","العصائر والموهيتو","الحلويات","الأراكيل"];
+  if (restaurantBusinessType === "cafe") return cafe;
+  if (restaurantBusinessType === "both") return [...restaurant,...cafe.filter(name => !restaurant.includes(name))];
+  return restaurant;
+}
+
+function renderMenuManagementLabels() {
+  const isCafe = restaurantBusinessType === "cafe";
+  const title = $("menuManagementTitle");
+  const hint = $("menuManagementHint");
+  if (title) title.textContent = isCafe ? "إدارة منيو الكوفي" : restaurantBusinessType === "both" ? "إدارة منيو المطعم والكوفي" : "إدارة منيو المطعم";
+  if (hint) hint.textContent = isCafe
+    ? "أدر القهوة والمشروبات والحلويات والأراكيل من مكان واحد."
+    : restaurantBusinessType === "both"
+      ? "أدر الوجبات والمقبلات والقهوة والمشروبات والحلويات والأراكيل."
+      : "أدر الوجبات الرئيسية والمقبلات والمشروبات والحلويات.";
+}
+
+async function ensureBusinessCategories() {
+  const {data,error} = await db.from("menu_categories").select("id").eq("restaurant_id",restaurantId).limit(1);
+  if (error) { console.warn("تعذر التحقق من أقسام المنيو:", error.message); return; }
+  if (data?.length) return;
+  const rows = businessCategoryDefaults().map((name,index) => ({restaurant_id:restaurantId,name,sort_order:index+1}));
+  const result = await db.from("menu_categories").insert(rows);
+  if (result.error) console.warn("تعذر إنشاء الأقسام الافتراضية:", result.error.message);
+}
+
+async function loadOwnerMenu() {
+  const categoryBox = $("ownerMenuCategories");
+  const itemBox = $("ownerMenuItems");
+  if (!categoryBox || !itemBox) return;
+  categoryBox.textContent = "جاري تحميل الأقسام...";
+  itemBox.textContent = "جاري تحميل الأصناف...";
+  const [catResult,itemResult] = await Promise.all([
+    db.from("menu_categories").select("id,name,sort_order").eq("restaurant_id",restaurantId).order("sort_order"),
+    db.from("menu_items").select("id,name,description,price,category_id,is_available").eq("restaurant_id",restaurantId).order("created_at",{ascending:false})
+  ]);
+  if (catResult.error) { categoryBox.textContent = "تعذر تحميل الأقسام: " + catResult.error.message; return; }
+  if (itemResult.error) { itemBox.textContent = "تعذر تحميل الأصناف: " + itemResult.error.message; return; }
+  categories = catResult.data || [];
+  const select = $("newMenuItemCategory");
+  select.innerHTML = categories.map(cat => '<option value="' + cat.id + '">' + escapeHTML(cat.name) + '</option>').join("");
+  categoryBox.innerHTML = "<strong>أقسام المنيو</strong>" + (categories.length ? categories.map(cat =>
+    '<div class="tableitem"><span>' + escapeHTML(cat.name) + '</span><button class="secondary" onclick="renameMenuCategory(\'' + cat.id + '\',\'' + escapeHTML(cat.name).replace(/'/g,"&#039;") + '\')">تعديل الاسم</button></div>'
+  ).join("") : '<p class="muted">لا توجد أقسام بعد.</p>');
+  itemBox.innerHTML = "<h3>الأصناف الحالية</h3>" + ((itemResult.data || []).length ? itemResult.data.map(item => {
+    const category = categories.find(cat => cat.id === item.category_id);
+    return '<div class="tableitem"><div><strong>' + escapeHTML(item.name) + '</strong><small> • ' + escapeHTML(category?.name || "بدون قسم") + ' • ' + Number(item.price).toLocaleString("en-US") + ' د.ع • ' + (item.is_available ? "متوفر" : "متوقف") + '</small></div><div class="row"><button class="secondary" onclick="editMenuItem(\'' + item.id + '\')">تعديل</button><button class="secondary" onclick="toggleMenuItem(\'' + item.id + '\',' + (!item.is_available) + ')">' + (item.is_available ? "إيقاف" : "تفعيل") + '</button><button class="danger" onclick="deleteMenuItem(\'' + item.id + '\')">حذف</button></div></div>';
+  }).join("") : '<p class="muted">ماكو أصناف بعد. أضف أول صنف من النموذج أعلاه.</p>');
+}
+
+async function addMenuCategory() {
+  const name = $("newMenuCategoryName").value.trim();
+  const message = $("menuManagementMessage");
+  if (!name) { message.textContent = "اكتب اسم القسم أولاً."; return; }
+  const {error} = await db.from("menu_categories").insert({restaurant_id:restaurantId,name,sort_order:categories.length+1});
+  if (error) { message.textContent = "تعذرت إضافة القسم: " + error.message; return; }
+  $("newMenuCategoryName").value = "";
+  message.textContent = "تمت إضافة القسم.";
+  await loadOwnerMenu();
+  await loadMenu();
+}
+
+async function renameMenuCategory(id,oldName) {
+  const name = prompt("اسم القسم الجديد:",oldName);
+  if (name === null || !name.trim()) return;
+  const {error} = await db.from("menu_categories").update({name:name.trim()}).eq("id",id).eq("restaurant_id",restaurantId);
+  if (error) { alert("تعذر تعديل القسم: " + error.message); return; }
+  await loadOwnerMenu();
+  await loadMenu();
+}
+
+async function addMenuItem() {
+  const name = $("newMenuItemName").value.trim();
+  const description = $("newMenuItemDescription").value.trim();
+  const price = Number($("newMenuItemPrice").value);
+  const categoryId = $("newMenuItemCategory").value;
+  const message = $("menuManagementMessage");
+  if (!name || !categoryId || !Number.isFinite(price) || price < 0) { message.textContent = "أدخل اسم الصنف والسعر واختر القسم."; return; }
+  const {error} = await db.from("menu_items").insert({restaurant_id:restaurantId,category_id:categoryId,name,description,price,is_available:true});
+  if (error) { message.textContent = "تعذرت إضافة الصنف: " + error.message; return; }
+  $("newMenuItemName").value = "";
+  $("newMenuItemDescription").value = "";
+  $("newMenuItemPrice").value = "";
+  message.textContent = "تمت إضافة الصنف للمنيو.";
+  await loadOwnerMenu();
+  await loadMenu();
+}
+
+async function editMenuItem(id) {
+  const {data,error} = await db.from("menu_items").select("name,description,price,category_id").eq("id",id).eq("restaurant_id",restaurantId).maybeSingle();
+  if (error || !data) { alert("تعذر تحميل بيانات الصنف."); return; }
+  const name = prompt("اسم الصنف:",data.name);
+  if (name === null) return;
+  const priceText = prompt("السعر بالدينار:",String(data.price));
+  if (priceText === null) return;
+  const price = Number(priceText);
+  const description = prompt("وصف الصنف (اختياري):",data.description || "");
+  if (description === null) return;
+  if (!name.trim() || !Number.isFinite(price) || price < 0) { alert("البيانات غير صحيحة."); return; }
+  const {error:updateError} = await db.from("menu_items").update({name:name.trim(),price,description:description.trim()}).eq("id",id).eq("restaurant_id",restaurantId);
+  if (updateError) { alert("تعذر تعديل الصنف: " + updateError.message); return; }
+  await loadOwnerMenu();
+  await loadMenu();
+}
+
+async function toggleMenuItem(id,isAvailable) {
+  const {error} = await db.from("menu_items").update({is_available:isAvailable}).eq("id",id).eq("restaurant_id",restaurantId);
+  if (error) { alert("تعذر تغيير توفر الصنف: " + error.message); return; }
+  await loadOwnerMenu();
+  await loadMenu();
+}
+
+async function deleteMenuItem(id) {
+  if (!confirm("متأكد تريد حذف هذا الصنف؟")) return;
+  const {error} = await db.from("menu_items").delete().eq("id",id).eq("restaurant_id",restaurantId);
+  if (error) { alert("تعذر حذف الصنف: " + error.message); return; }
+  await loadOwnerMenu();
+  await loadMenu();
 }
 
 async function showDashboard() {
