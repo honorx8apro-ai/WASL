@@ -240,7 +240,12 @@ button:hover:after{left:135%}
   </div>
 
   <div id="dashboard" class="hidden">
-    <div class="notice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
+    <div id="ownerWorkspaceSwitcher" class="adminbox hidden" style="margin-bottom:14px">
+      <label for="ownerWorkspaceSelect">اختيار المكان لإدارته</label>
+      <select class="field" id="ownerWorkspaceSelect" onchange="switchOwnerWorkspace(this.value)"></select>
+      <small class="muted">إذا حسابك مرتبط بأكثر من مطعم أو كوفي، تقدر تبدّل بينها من هنا.</small>
+    </div>
+    <div class="notice" id="ownerWorkspaceNotice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
     <div id="platformAdminGate" class="adminbox hidden" style="position:relative;margin-top:38px;border:1px solid #42e8ff70;background:linear-gradient(145deg,#0b1428,#172443);box-shadow:0 0 28px #42e8ff18">
       <div class="row" style="justify-content:space-between">
         <div>
@@ -573,6 +578,7 @@ async function showCart() {
 }
 
 let restaurantSlug = "foroj";
+let ownerWorkspaces = [];
 
 async function detectTable() {
   const params = new URLSearchParams(location.search);
@@ -940,8 +946,33 @@ async function resolveOwnerWorkspace() {
   if (membershipError) throw new Error("تعذر تحديد المطعم المرتبط بالحساب: " + membershipError.message);
   if (!memberships?.length) throw new Error("هذا الحساب غير مرتبط بأي مطعم. تواصل مع إدارة WASL لربط الحساب.");
 
-  // Use the first assigned restaurant as the active workspace.
-  restaurantId = memberships[0].restaurant_id;
+  const restaurantIds = [...new Set(memberships.map(item => item.restaurant_id).filter(Boolean))];
+  const {data: assignedRestaurants, error: restaurantsError} = await db
+    .from("restaurants")
+    .select("id,name,slug,business_type")
+    .in("id", restaurantIds);
+  if (restaurantsError) throw new Error("تعذر تحميل الأماكن المرتبطة بالحساب: " + restaurantsError.message);
+  ownerWorkspaces = assignedRestaurants || [];
+  if (!ownerWorkspaces.length) throw new Error("ماكو أماكن متاحة لهذا الحساب.");
+
+  if (!restaurantIds.includes(restaurantId)) restaurantId = restaurantIds[0];
+  if (!restaurantId) restaurantId = restaurantIds[0];
+
+  const switcher = $("ownerWorkspaceSwitcher");
+  const workspaceSelect = $("ownerWorkspaceSelect");
+  if (switcher && workspaceSelect) {
+    switcher.classList.toggle("hidden", ownerWorkspaces.length < 2);
+    workspaceSelect.innerHTML = ownerWorkspaces.map(place =>
+      '<option value="' + place.id + '">' + escapeHTML(place.name || "مكان بدون اسم") + '</option>'
+    ).join("");
+    workspaceSelect.value = restaurantId;
+  }
+  const activeWorkspace = ownerWorkspaces.find(place => place.id === restaurantId);
+  if (activeWorkspace) {
+    restaurantDisplayName = (activeWorkspace.name || "").trim() || "المكان";
+    restaurantSlug = activeWorkspace.slug || restaurantSlug;
+    restaurantBusinessType = activeWorkspace.business_type || "restaurant";
+  }
 
   const {data: branches, error: branchError} = await db
     .from("branches")
@@ -954,14 +985,30 @@ async function resolveOwnerWorkspace() {
   if (!branches?.length) throw new Error("هذا المطعم لا يحتوي على فرع بعد.");
   branchId = branches[0].id;
 
-  const {data: restaurant, error: restaurantError} = await db
-    .from("restaurants")
-    .select("name,slug")
-    .eq("id", restaurantId)
-    .maybeSingle();
-  if (restaurantError || !restaurant) throw new Error("تعذر تحميل بيانات المطعم المرتبط بالحساب.");
-  restaurantDisplayName = (restaurant.name || "").trim() || "المطعم";
+  const restaurant = ownerWorkspaces.find(place => place.id === restaurantId);
+  if (!restaurant) throw new Error("تعذر تحميل بيانات المكان المرتبط بالحساب.");
+  restaurantDisplayName = (restaurant.name || "").trim() || "المكان";
   if (restaurant.slug) restaurantSlug = restaurant.slug;
+  restaurantBusinessType = restaurant.business_type || "restaurant";
+}
+
+async function switchOwnerWorkspace(nextRestaurantId) {
+  if (!nextRestaurantId || nextRestaurantId === restaurantId) return;
+  if (!ownerWorkspaces.some(place => place.id === nextRestaurantId)) return;
+  restaurantId = nextRestaurantId;
+  ownerKnownOrderIds = null;
+  cachedOwnerOrders = [];
+  waslNewOrderIds.clear();
+  try {
+    await resolveOwnerWorkspace();
+    $("ownerWorkspaceNotice").textContent = "تدير الآن: " + restaurantDisplayName;
+    const workspaceNotice = $("ownerWorkspaceNotice");
+  if (workspaceNotice) workspaceNotice.textContent = "تدير الآن: " + restaurantDisplayName;
+  await Promise.all([loadTables(), loadOrders(), loadRestaurantDisplayName()]);
+  } catch (error) {
+    $("loginMessage").textContent = error.message;
+    $("ownerWorkspaceNotice").textContent = "تعذر تبديل المكان: " + error.message;
+  }
 }
 
 function showPlatformAdminPin() {
