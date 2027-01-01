@@ -449,7 +449,7 @@ async function showCart() {
   }
 
   if (!currentTable || String(currentTable.table_number) !== tableNumber) {
-    const {data: tableData, error: tableError} = await db.rpc("get_public_table_by_number", {p_table_number: tableNumber});
+    const {data: tableData, error: tableError} = await db.rpc("get_public_table_by_number_for_restaurant", {p_table_number: tableNumber, p_restaurant_slug: restaurantSlug});
     if (tableError) {
       console.error("get_public_table_by_number:", tableError);
       alert("تعذر التحقق من رقم الطاولة. حاول مرة ثانية.");
@@ -510,31 +510,56 @@ async function showCart() {
   }
 }
 
+let restaurantSlug = "foroj";
+
 async function detectTable() {
   const params = new URLSearchParams(location.search);
   const tableId = params.get("table");
+  restaurantSlug = (params.get("r") || "foroj").trim();
 
-  if (!tableId) {
-    $("tableMessage").textContent = "أهلاً بيك! اكتب رقم طاولتك في بيانات الزبون حتى نربط طلبك بيها.";
+  if (tableId) {
+    const {data, error} = await db.rpc("get_public_table", {p_table_id: tableId});
+    if (error || !data || !data.length) {
+      $("tableMessage").textContent = "ما قدرنا نتعرف على الطاولة. تأكد من رمز QR.";
+      $("tableMessage").classList.remove("hidden");
+      return false;
+    }
+    currentTable = data[0];
+    restaurantId = currentTable.restaurant_id;
+    branchId = currentTable.branch_id;
+    const {data: restaurant, error: restaurantError} = await db
+      .rpc("get_public_restaurant_by_slug", {p_slug: restaurantSlug});
+    if (restaurantError || !restaurant?.length || restaurant[0].id !== restaurantId) {
+      const {data: matchedRestaurant} = await db
+        .from("restaurants").select("slug,name").eq("id", restaurantId).maybeSingle();
+      if (matchedRestaurant?.slug) restaurantSlug = matchedRestaurant.slug;
+    }
+    $("guestTableNumber").value = String(currentTable.table_number);
+    $("tableMessage").textContent = `أنت الآن على الطاولة رقم ${currentTable.table_number} ✅`;
     $("tableMessage").classList.remove("hidden");
-    return;
+    $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
+    restoreGuestOrderTracking();
+    updateGuestNotificationPrompt();
+    return true;
   }
 
-  const {data, error} = await db.rpc("get_public_table", {p_table_id: tableId});
-
-  if (error || !data || !data.length) {
-    $("tableMessage").textContent = "ما قدرنا نتعرف على الطاولة. تأكد من رمز QR.";
+  const {data: restaurants, error} = await db.rpc("get_public_restaurant_by_slug", {p_slug: restaurantSlug});
+  if (error || !restaurants?.length) {
+    $("tableMessage").textContent = "رابط المطعم غير صحيح أو المطعم غير متاح.";
     $("tableMessage").classList.remove("hidden");
-    return;
+    $("menu").innerHTML = '<p class="muted">تعذر تحميل قائمة الطعام.</p>';
+    return false;
   }
-
-  currentTable = data[0];
-  $("guestTableNumber").value = String(currentTable.table_number);
-  $("tableMessage").textContent = `أنت الآن على الطاولة رقم ${currentTable.table_number} ✅`;
+  restaurantId = restaurants[0].id;
+  restaurantDisplayName = restaurants[0].name || "المطعم";
+  $("tableMessage").textContent = "أهلاً بيك في " + restaurantDisplayName + "! اكتب رقم طاولتك حتى نربط طلبك بيها.";
   $("tableMessage").classList.remove("hidden");
-  $("tableStatus").textContent = `🟢 طاولتك رقم ${currentTable.table_number}`;
-  restoreGuestOrderTracking();
-  updateGuestNotificationPrompt();
+  return true;
+}
+
+async function initializeCustomerView() {
+  const ready = await detectTable();
+  if (ready) await loadMenu();
 }
 
 function guestOrderStorageKey() {
@@ -1116,8 +1141,7 @@ async function copyTableLink(url) {
   }
 }
 
-detectTable();
-loadMenu();
+initializeCustomerView();
 </script>
 </body>
 </html>
