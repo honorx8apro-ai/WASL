@@ -892,9 +892,10 @@ async function resolveOwnerWorkspace() {
 }
 
 async function loadRestaurantDisplayName() {
-  const {data,error} = await db.from("restaurants").select("name").eq("id",restaurantId).maybeSingle();
+  const {data,error} = await db.from("restaurants").select("name,slug").eq("id",restaurantId).maybeSingle();
   if (error) { console.warn("تعذر تحميل اسم المطعم:", error.message); return; }
   restaurantDisplayName = (data?.name || "").trim() || "المطعم";
+  if (data?.slug) restaurantSlug = data.slug;
 }
 
 async function showDashboard() {
@@ -1048,7 +1049,7 @@ async function loadTables() {
   }
 
   $("tablesList").innerHTML = data.map(t => {
-    const qrUrl = location.origin + location.pathname + "?table=" + t.id;
+    const qrUrl = location.origin + location.pathname + "?table=" + t.id + "&r=" + encodeURIComponent(restaurantSlug);
     return `
       <div class="tableitem">
         <div>
