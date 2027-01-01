@@ -247,6 +247,17 @@ button:hover:after{left:135%}
     </div>
 
     <div class="adminbox">
+      <h3>ملخص اليوم</h3>
+      <div class="grid" id="dashboardStats">
+        <div class="card"><small>طلبات اليوم</small><h2>—</h2></div>
+        <div class="card"><small>طلبات جديدة</small><h2>—</h2></div>
+        <div class="card"><small>قيد التحضير</small><h2>—</h2></div>
+        <div class="card"><small>مبيعات الطلبات المكتملة</small><h2>—</h2></div>
+      </div>
+      <small class="muted">تتحدث الأرقام تلقائياً مع تحديث الطلبات.</small>
+    </div>
+
+    <div class="adminbox">
       <div class="row" style="justify-content:space-between"><h3>الطلبات الواردة</h3><button class="secondary" onclick="loadOrders()">تحديث الطلبات</button></div>
       <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا. يتم تحديث القائمة تلقائياً.</p>
       <div class="notice" style="margin:10px 0">
@@ -847,9 +858,10 @@ async function loadOrders() {
   const container = $('ordersList');
   if (!container) return;
   container.textContent = 'جاري تحميل الطلبات...';
-  const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price)').eq('restaurant_id',restaurantId).order('created_at',{ascending:false}).limit(50);
+  const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price)').eq('restaurant_id',restaurantId).order('created_at',{ascending:false});
   if (error) { container.textContent = 'تعذر تحميل الطلبات: ' + error.message; return; }
   const orders = data || [];
+  updateDashboardStats(orders);
   const currentIds = new Set(orders.map(order => order.id));
   if (ownerKnownOrderIds === null) {
     ownerKnownOrderIds = currentIds;
@@ -878,6 +890,28 @@ async function loadOrders() {
       '<div class="orderhead"><strong class="price">المجموع: ' + Number(order.total).toLocaleString('en-US') + ' د.ع</strong><small>' + escapeHTML(date) + '</small></div>' +
       '<div class="row" style="margin-top:12px"><label>حالة الطلب</label><select class="field orderstatus" onchange="updateOrderStatus(\'' + order.id + '\',this.value)">' + options + '</select></div></article>';
   }).join('');
+}
+
+function updateDashboardStats(orders) {
+  const now = new Date();
+  const todayKey = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,"0") + "-" + String(now.getDate()).padStart(2,"0");
+  const todaysOrders = orders.filter(order => {
+    if (!order.created_at) return false;
+    const date = new Date(order.created_at);
+    const key = date.getFullYear() + "-" + String(date.getMonth()+1).padStart(2,"0") + "-" + String(date.getDate()).padStart(2,"0");
+    return key === todayKey;
+  });
+  const pending = todaysOrders.filter(order => order.status === "pending").length;
+  const preparing = todaysOrders.filter(order => order.status === "preparing" || order.status === "accepted").length;
+  const completedSales = todaysOrders.filter(order => order.status === "completed").reduce((sum, order) => sum + Number(order.total || 0), 0);
+  const stats = $("dashboardStats");
+  if (!stats) return;
+  stats.innerHTML = [
+    ["طلبات اليوم", todaysOrders.length.toLocaleString("en-US"), "🧾"],
+    ["طلبات جديدة", pending.toLocaleString("en-US"), "🔔"],
+    ["قيد التحضير", preparing.toLocaleString("en-US"), "🍳"],
+    ["مبيعات المكتمل", completedSales.toLocaleString("en-US") + " د.ع", "💰"]
+  ].map(([label, value, icon]) => '<div class="card"><small>' + icon + ' ' + label + '</small><h2 style="color:var(--accent);margin:12px 0 2px">' + value + '</h2></div>').join("");
 }
 
 async function updateOrderStatus(orderId,status) {
