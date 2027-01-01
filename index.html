@@ -249,6 +249,11 @@ button:hover:after{left:135%}
     <div class="adminbox">
       <div class="row" style="justify-content:space-between"><h3>الطلبات الواردة</h3><button class="secondary" onclick="loadOrders()">تحديث الطلبات</button></div>
       <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا. يتم تحديث القائمة تلقائياً.</p>
+      <div class="notice" style="margin:10px 0">
+        <strong>🔊 تنبيه صوت الطلبات</strong>
+        <p id="ownerSoundInfo" class="muted" style="margin:7px 0">الصوت غير مفعّل بعد. اضغط الزر واسمح للمتصفح بتشغيل الصوت.</p>
+        <button id="ownerSoundBtn" onclick="enableOwnerSound()">تفعيل الصوت وتجربته</button>
+      </div>
       <div id="ownerOrderAlert" class="notice hidden" role="status" aria-live="polite"></div>
       <div id="ordersList" class="muted">جاري تحميل الطلبات...</div>
     </div>
@@ -298,6 +303,7 @@ let waslPushSubscribed = false;
 let lastNotifiedStatus = null;
 let ownerOrderPoller = null;
 let ownerKnownOrderIds = null;
+let ownerSoundEnabled = false;
 let waslNewOrderIds = new Set();
 
 const $ = id => document.getElementById(id);
@@ -684,13 +690,36 @@ async function notifyGuestStatus(order, labels) {
   } catch (error) { console.warn("Could not show WASL notification:", error); }
 }
 
-function playWaslTone() {
+async function enableOwnerSound() {
+  const info = $("ownerSoundInfo");
+  const button = $("ownerSoundBtn");
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      if (info) info.textContent = "هذا المتصفح لا يدعم تشغيل الصوت داخل الصفحة.";
+      return;
+    }
+    if (!waslAudioContext || waslAudioContext.state === "closed") waslAudioContext = new AudioContextClass();
+    await waslAudioContext.resume();
+    if (waslAudioContext.state !== "running") throw new Error("Audio context is not running");
+    ownerSoundEnabled = true;
+    if (info) info.textContent = "تم تفعيل صوت WASL. سيصدر تنبيه عند وصول طلب جديد ما دامت لوحة الإدارة مفتوحة.";
+    if (button) { button.textContent = "الصوت مفعّل ✓"; button.classList.add("secondary"); }
+    await playWaslTone();
+  } catch (error) {
+    console.warn("Could not enable WASL owner sound:", error);
+    if (info) info.textContent = "ما اشتغل الصوت. ارفع صوت الوسائط واسمح بالصوت للموقع ثم اضغط الزر مرة ثانية.";
+  }
+}
+
+async function playWaslTone() {
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
-    const audio = waslAudioContext || new AudioContextClass();
+    const audio = waslAudioContext && waslAudioContext.state !== "closed" ? waslAudioContext : new AudioContextClass();
     waslAudioContext = audio;
-    if (audio.state === "suspended") audio.resume();
+    if (audio.state === "suspended") await audio.resume();
+    if (audio.state !== "running") return;
 
     // WASL signature chime: three bright notes with a short resolving pair.
     const notes = [
@@ -804,7 +833,7 @@ async function loadOrders() {
         alertBox.textContent = '🔔 وصل ' + arrived.length + ' طلب جديد! ' + arrived.map(order => 'رقم ' + order.order_number + ' من ' + (order.customer_name || 'زبون')).join('، ');
         alertBox.classList.remove('hidden');
       }
-      playWaslTone();
+      if (ownerSoundEnabled) playWaslTone();
     }
     ownerKnownOrderIds = currentIds;
   }
