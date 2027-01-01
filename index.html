@@ -1086,7 +1086,7 @@ async function loadOwnerMenu() {
   const select = $("newMenuItemCategory");
   select.innerHTML = categories.map(cat => '<option value="' + cat.id + '">' + escapeHTML(cat.name) + '</option>').join("");
   categoryBox.innerHTML = "<strong>أقسام المنيو</strong>" + (categories.length ? categories.map(cat =>
-    '<div class="tableitem"><span>' + escapeHTML(cat.name) + '</span><button class="secondary" onclick="renameMenuCategory(\'' + cat.id + '\',\'' + escapeHTML(cat.name).replace(/'/g,"&#039;") + '\')">تعديل الاسم</button></div>'
+    '<div class="tableitem"><span>' + escapeHTML(cat.name) + '</span><button class="secondary" onclick="renameMenuCategory(\'' + cat.id + '\')">تعديل الاسم</button></div>'
   ).join("") : '<p class="muted">لا توجد أقسام بعد.</p>');
   itemBox.innerHTML = "<h3>الأصناف الحالية</h3>" + ((itemResult.data || []).length ? itemResult.data.map(item => {
     const category = categories.find(cat => cat.id === item.category_id);
@@ -1106,9 +1106,10 @@ async function addMenuCategory() {
   await loadMenu();
 }
 
-async function renameMenuCategory(id,oldName) {
-  const name = prompt("اسم القسم الجديد:",oldName);
-  if (name === null || !name.trim()) return;
+async function renameMenuCategory(id) {
+  const current = categories.find(category => category.id === id);
+  if (!current) return;
+  const name = prompt("اسم القسم الجديد:",current.name);
   const {error} = await db.from("menu_categories").update({name:name.trim()}).eq("id",id).eq("restaurant_id",restaurantId);
   if (error) { alert("تعذر تعديل القسم: " + error.message); return; }
   await loadOwnerMenu();
