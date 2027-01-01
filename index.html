@@ -241,6 +241,13 @@ button:hover:after{left:135%}
 
   <div id="dashboard" class="hidden">
     <div class="notice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
+    <div id="platformAdminGate" class="adminbox hidden">
+      <h3>إدارة التطبيق</h3>
+      <p class="muted">هذه المنطقة خاصة بمدير نظام WASL. أدخل رمز الدخول المكوّن من 4 أرقام.</p>
+      <input class="field" id="platformAdminPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="رمز إدارة التطبيق">
+      <button onclick="unlockPlatformAdmin()">دخول إدارة التطبيق</button>
+      <p id="platformAdminGateMessage" class="muted"></p>
+    </div>
     <div id="platformAdminPanel" class="adminbox hidden">
       <h3>إدارة مطاعم WASL</h3>
       <p class="muted">هذا القسم خاص بمدير النظام. من هنا تضيف مطعماً جديداً وتنشئ فرعه الأول.</p>
@@ -350,6 +357,7 @@ let ownerSoundStyle = "bell";
 let waslNewOrderIds = new Set();
 let cachedOwnerOrders = [];
 let restaurantDisplayName = "المطعم";
+let platformAdminPin = "";
 
 const $ = id => document.getElementById(id);
 
@@ -913,6 +921,28 @@ async function resolveOwnerWorkspace() {
   if (restaurant.slug) restaurantSlug = restaurant.slug;
 }
 
+async function unlockPlatformAdmin() {
+  const pin = $("platformAdminPin").value.trim();
+  const message = $("platformAdminGateMessage");
+  if (!/^[0-9]{4}$/.test(pin)) {
+    message.textContent = "أدخل رمزاً من 4 أرقام.";
+    return;
+  }
+  message.textContent = "جاري التحقق...";
+  const {data,error} = await db.rpc("verify_platform_admin_pin", {p_pin:pin});
+  if (error || data !== true) {
+    message.textContent = error?.message || "الرمز غير صحيح أو تم إيقاف المحاولة مؤقتاً.";
+    $("platformAdminPin").value = "";
+    return;
+  }
+  platformAdminPin = pin;
+  $("platformAdminGate").classList.add("hidden");
+  $("platformAdminPanel").classList.remove("hidden");
+  $("platformAdminGateMessage").textContent = "";
+  $("platformAdminPin").value = "";
+  $("platformAdminMessage").textContent = "تم فتح إدارة التطبيق.";
+}
+
 async function createRestaurantFromAdmin() {
   const name = $("newRestaurantName").value.trim();
   const slug = $("newRestaurantSlug").value.trim();
@@ -927,7 +957,8 @@ async function createRestaurantFromAdmin() {
   message.textContent = "جاري إنشاء المطعم...";
   const {data,error} = await db.rpc("admin_create_restaurant", {
     p_name:name, p_slug:slug, p_branch_name:branchName,
-    p_owner_email:ownerEmail || null, p_phone:phone || null
+    p_owner_email:ownerEmail || null, p_phone:phone || null,
+    p_admin_pin:platformAdminPin
   });
   if (error) {
     message.textContent = "تعذر إنشاء المطعم: " + error.message;
@@ -960,15 +991,16 @@ async function showDashboard() {
     return;
   }
   const isPlatformAdmin = adminProfile?.is_platform_admin === true;
-  $("platformAdminPanel").classList.toggle("hidden", !isPlatformAdmin);
+  platformAdminPin = "";
+  $("platformAdminPanel").classList.add("hidden");
+  $("platformAdminGate").classList.toggle("hidden", !isPlatformAdmin);
 
-  // Platform admins manage restaurants independently; they do not need to belong to a restaurant.
   if (isPlatformAdmin) {
     if (ownerOrderPoller) { clearInterval(ownerOrderPoller); ownerOrderPoller = null; }
     $("loginBox").classList.add("hidden");
     $("dashboard").classList.remove("hidden");
     Array.from($("dashboard").children).forEach((element) => {
-      if (element.id !== "platformAdminPanel" && !element.classList.contains("notice")) {
+      if (element.id !== "platformAdminGate" && element.id !== "platformAdminPanel") {
         element.classList.add("hidden");
       }
     });
@@ -986,7 +1018,11 @@ async function showDashboard() {
 
   $("loginBox").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
-  Array.from($("dashboard").children).forEach((element) => { if (element.id !== "platformAdminPanel") element.classList.remove("hidden"); });
+  Array.from($("dashboard").children).forEach((element) => {
+    if (element.id !== "platformAdminGate" && element.id !== "platformAdminPanel") {
+      element.classList.remove("hidden");
+    }
+  });
   await Promise.all([loadTables(), loadOrders(), loadRestaurantDisplayName()]);
   if (ownerOrderPoller) clearInterval(ownerOrderPoller);
   ownerOrderPoller = setInterval(() => loadOrders(), 12000);
@@ -995,6 +1031,7 @@ async function showDashboard() {
 async function logout() {
   await db.auth.signOut();
   currentUser = null;
+  platformAdminPin = "";
   if (ownerOrderPoller) { clearInterval(ownerOrderPoller); ownerOrderPoller = null; }
   ownerKnownOrderIds = null;
   waslNewOrderIds.clear();
