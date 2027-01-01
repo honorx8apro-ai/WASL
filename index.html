@@ -255,6 +255,17 @@ button:hover:after{left:135%}
       <select class="field" id="ownerWorkspaceSelect" onchange="switchOwnerWorkspace(this.value)"></select>
       <small class="muted">إذا حسابك مرتبط بأكثر من مطعم أو كوفي، تقدر تبدّل بينها من هنا.</small>
     </div>
+    <div id="ownerBranchSwitcher" class="adminbox hidden" style="margin-bottom:14px">
+      <label for="ownerBranchSelect">اختيار الفرع</label>
+      <select class="field" id="ownerBranchSelect" onchange="switchOwnerBranch(this.value)"></select>
+      <div id="addBranchControls" class="hidden" style="margin-top:10px">
+        <h4>إضافة فرع جديد</h4>
+        <input class="field" id="newBranchNameOwner" placeholder="اسم الفرع الجديد">
+        <input class="field" id="newBranchAddressOwner" placeholder="عنوان الفرع (اختياري)">
+        <button type="button" onclick="addOwnerBranch()">إضافة الفرع</button>
+        <p id="branchManagementMessage" class="muted"></p>
+      </div>
+    </div>
     <div class="notice" id="ownerWorkspaceNotice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
     <div id="platformAdminGate" class="adminbox hidden" style="position:relative;margin-top:38px;border:1px solid #42e8ff70;background:linear-gradient(145deg,#0b1428,#172443);box-shadow:0 0 28px #42e8ff18">
       <div class="row" style="justify-content:space-between">
@@ -393,6 +404,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let restaurantId = "6ecd5309-1b27-456b-b021-bb6b4f4f4731";
 let branchId = "b37f7788-9070-4151-b658-06bcc92ef2db";
+let ownerBranches = [];
+let ownerCanManageBranches = false;
 
 let categories = [];
 let menuItems = [];
@@ -1008,6 +1021,9 @@ async function resolveOwnerWorkspace() {
   if (membershipError) throw new Error("تعذر تحديد المطعم المرتبط بالحساب: " + membershipError.message);
   if (!memberships?.length) throw new Error("هذا الحساب غير مرتبط بأي مطعم. تواصل مع إدارة WASL لربط الحساب.");
 
+  ownerCanManageBranches = memberships.some(item =>
+    item.restaurant_id === restaurantId && ["owner","admin","manager"].includes(item.role)
+  );
   const restaurantIds = [...new Set(memberships.map(item => item.restaurant_id).filter(Boolean))];
   const {data: assignedRestaurants, error: restaurantsError} = await db
     .from("restaurants")
@@ -1038,20 +1054,70 @@ async function resolveOwnerWorkspace() {
 
   const {data: branches, error: branchError} = await db
     .from("branches")
-    .select("id")
+    .select("id,name,address")
     .eq("restaurant_id", restaurantId)
-    .order("created_at", {ascending:true})
-    .limit(1);
+    .order("created_at", {ascending:true});
 
-  if (branchError) throw new Error("تعذر تحميل فرع المطعم: " + branchError.message);
-  if (!branches?.length) throw new Error("هذا المطعم لا يحتوي على فرع بعد.");
-  branchId = branches[0].id;
+  if (branchError) throw new Error("تعذر تحميل فروع المكان: " + branchError.message);
+  ownerBranches = branches || [];
+  if (!ownerBranches.length) throw new Error("هذا المكان لا يحتوي على فرع بعد.");
+  if (!ownerBranches.some(branch => branch.id === branchId)) branchId = ownerBranches[0].id;
+  const branchSelect = $("ownerBranchSelect");
+  if (branchSelect) {
+    branchSelect.innerHTML = ownerBranches.map(branch =>
+      '<option value="' + branch.id + '">' + escapeHTML(branch.name || "فرع بدون اسم") + '</option>'
+    ).join("");
+    branchSelect.value = branchId;
+    $("ownerBranchSwitcher").classList.toggle("hidden", ownerBranches.length < 2 && !ownerCanManageBranches);
+    $("addBranchControls").classList.toggle("hidden", !ownerCanManageBranches);
+  }
 
   const restaurant = ownerWorkspaces.find(place => place.id === restaurantId);
   if (!restaurant) throw new Error("تعذر تحميل بيانات المكان المرتبط بالحساب.");
   restaurantDisplayName = (restaurant.name || "").trim() || "المكان";
   if (restaurant.slug) restaurantSlug = restaurant.slug;
   restaurantBusinessType = restaurant.business_type || "restaurant";
+}
+
+async function switchOwnerBranch(nextBranchId) {
+  if (!nextBranchId || !ownerBranches.some(branch => branch.id === nextBranchId) || nextBranchId === branchId) return;
+  branchId = nextBranchId;
+  ownerKnownOrderIds = null;
+  cachedOwnerOrders = [];
+  waslNewOrderIds.clear();
+  const message = $("branchManagementMessage");
+  if (message) message.textContent = "";
+  try {
+    await Promise.all([loadTables(), loadOrders()]);
+  } catch (error) {
+    if (message) message.textContent = "تعذر تبديل الفرع: " + error.message;
+  }
+}
+
+async function addOwnerBranch() {
+  if (!ownerCanManageBranches) return;
+  const name = $("newBranchNameOwner").value.trim();
+  const address = $("newBranchAddressOwner").value.trim();
+  const message = $("branchManagementMessage");
+  if (!name) { message.textContent = "اكتب اسم الفرع أولاً."; return; }
+  message.textContent = "جاري إضافة الفرع...";
+  const {data,error} = await db.from("branches").insert({
+    restaurant_id: restaurantId, name, address: address || null
+  }).select("id,name,address").single();
+  if (error) { message.textContent = "تعذرت إضافة الفرع: " + error.message; return; }
+  ownerBranches.push(data);
+  branchId = data.id;
+  const select = $("ownerBranchSelect");
+  select.innerHTML = ownerBranches.map(branch =>
+    '<option value="' + branch.id + '">' + escapeHTML(branch.name || "فرع بدون اسم") + '</option>'
+  ).join("");
+  select.value = branchId;
+  $("newBranchNameOwner").value = "";
+  $("newBranchAddressOwner").value = "";
+  message.textContent = "تمت إضافة الفرع. أضف طاولاته من قسم إدارة الطاولات.";
+  ownerKnownOrderIds = null;
+  cachedOwnerOrders = [];
+  await Promise.all([loadTables(), loadOrders()]);
 }
 
 async function switchOwnerWorkspace(nextRestaurantId) {
@@ -1342,7 +1408,7 @@ async function loadOrders() {
   const container = $('ordersList');
   if (!container) return;
   container.textContent = 'جاري تحميل الطلبات...';
-  const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price,menu_items(category_id,menu_categories(name)))').eq('restaurant_id',restaurantId).order('created_at',{ascending:false});
+  const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price,menu_items(category_id,menu_categories(name)))').eq('restaurant_id',restaurantId).eq('branch_id',branchId).order('created_at',{ascending:false});
   if (error) { container.textContent = 'تعذر تحميل الطلبات: ' + error.message; return; }
   const orders = data || [];
   cachedOwnerOrders = orders;
