@@ -253,6 +253,14 @@ button:hover:after{left:135%}
         <strong>🔊 تنبيه صوت الطلبات</strong>
         <p id="ownerSoundInfo" class="muted" style="margin:7px 0">الصوت غير مفعّل بعد. اضغط الزر واسمح للمتصفح بتشغيل الصوت.</p>
         <button id="ownerSoundBtn" onclick="enableOwnerSound()">تفعيل الصوت وتجربته</button>
+        <p style="margin:12px 0 7px"><strong>اختار نغمة صاحب المطعم واسمعها:</strong></p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="secondary" id="ownerToneBell" onclick="chooseOwnerTone('bell')">١. جرس كلاسيكي ▶</button>
+          <button class="secondary" id="ownerToneRadar" onclick="chooseOwnerTone('radar')">٢. رادار ▶</button>
+          <button class="secondary" id="ownerToneDigital" onclick="chooseOwnerTone('digital')">٣. رقمي ▶</button>
+          <button class="secondary" id="ownerToneUrgent" onclick="chooseOwnerTone('urgent')">٤. تنبيه سريع ▶</button>
+        </div>
+        <small class="muted">اضغط أي نغمة حتى تسمعها، وسيتم اعتماد اختيارك لتنبيهات الطلبات.</small>
       </div>
       <div id="ownerOrderAlert" class="notice hidden" role="status" aria-live="polite"></div>
       <div id="ordersList" class="muted">جاري تحميل الطلبات...</div>
@@ -304,6 +312,7 @@ let lastNotifiedStatus = null;
 let ownerOrderPoller = null;
 let ownerKnownOrderIds = null;
 let ownerSoundEnabled = false;
+let ownerSoundStyle = localStorage.getItem("waslOwnerSoundStyle") || "radar";
 let waslNewOrderIds = new Set();
 
 const $ = id => document.getElementById(id);
@@ -690,6 +699,19 @@ async function notifyGuestStatus(order, labels) {
   } catch (error) { console.warn("Could not show WASL notification:", error); }
 }
 
+function chooseOwnerTone(style) {
+  if (!["bell","radar","digital","urgent"].includes(style)) return;
+  ownerSoundStyle = style;
+  try { localStorage.setItem("waslOwnerSoundStyle", style); } catch (_) {}
+  ["bell","radar","digital","urgent"].forEach(key => {
+    const button = $("ownerTone" + key.charAt(0).toUpperCase() + key.slice(1));
+    if (button) button.classList.toggle("selected", key === style);
+  });
+  const info = $("ownerSoundInfo");
+  if (info) info.textContent = "جاري تجربة النغمة المختارة...";
+  playWaslTone("owner", style);
+}
+
 async function enableOwnerSound() {
   const info = $("ownerSoundInfo");
   const button = $("ownerSoundBtn");
@@ -705,14 +727,14 @@ async function enableOwnerSound() {
     ownerSoundEnabled = true;
     if (info) info.textContent = "تم تفعيل صوت WASL. سيصدر تنبيه عند وصول طلب جديد ما دامت لوحة الإدارة مفتوحة.";
     if (button) { button.textContent = "الصوت مفعّل ✓"; button.classList.add("secondary"); }
-    await playWaslTone("owner");
+    await playWaslTone("owner", ownerSoundStyle);
   } catch (error) {
     console.warn("Could not enable WASL owner sound:", error);
     if (info) info.textContent = "ما اشتغل الصوت. ارفع صوت الوسائط واسمح بالصوت للموقع ثم اضغط الزر مرة ثانية.";
   }
 }
 
-async function playWaslTone(profile = "customer") {
+async function playWaslTone(profile = "customer", selectedStyle = ownerSoundStyle) {
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
@@ -721,14 +743,15 @@ async function playWaslTone(profile = "customer") {
     if (audio.state === "suspended") await audio.resume();
     if (audio.state !== "running") return;
 
-    // Customers hear the original bright chime; owners hear a distinct double-pulse alert.
+    // Owner sound choices are independent from the customer's original WASL chime.
     const ownerTone = profile === "owner";
-    const notes = ownerTone ? [
-      {f:587, t:0, d:0.16},
-      {f:440, t:0.20, d:0.16},
-      {f:587, t:0.52, d:0.16},
-      {f:784, t:0.73, d:0.34}
-    ] : [
+    const ownerPatterns = {
+      bell: [{f:880,t:0,d:0.42},{f:1175,t:0.08,d:0.48},{f:880,t:0.62,d:0.42}],
+      radar: [{f:587,t:0,d:0.16},{f:440,t:0.20,d:0.16},{f:587,t:0.52,d:0.16},{f:784,t:0.73,d:0.34}],
+      digital: [{f:660,t:0,d:0.12},{f:880,t:0.14,d:0.12},{f:1109,t:0.28,d:0.12},{f:1320,t:0.42,d:0.30}],
+      urgent: [{f:740,t:0,d:0.11},{f:740,t:0.18,d:0.11},{f:988,t:0.36,d:0.11},{f:740,t:0.54,d:0.11},{f:1175,t:0.72,d:0.34}]
+    };
+    const notes = ownerTone ? (ownerPatterns[selectedStyle] || ownerPatterns.radar) : [
       {f:784, t:0, d:0.22},
       {f:988, t:0.19, d:0.22},
       {f:1175, t:0.38, d:0.34},
@@ -739,7 +762,7 @@ async function playWaslTone(profile = "customer") {
       const osc = audio.createOscillator();
       const gain = audio.createGain();
       const startAt = audio.currentTime + note.t;
-      osc.type = ownerTone ? "sine" : "triangle";
+      osc.type = ownerTone ? (selectedStyle === "bell" ? "sine" : selectedStyle === "digital" ? "square" : "triangle") : "triangle";
       osc.frequency.setValueAtTime(note.f, startAt);
       gain.gain.setValueAtTime(0.0001, startAt);
       gain.gain.exponentialRampToValueAtTime(0.42, startAt + 0.025);
@@ -839,7 +862,7 @@ async function loadOrders() {
         alertBox.textContent = '🔔 وصل ' + arrived.length + ' طلب جديد! ' + arrived.map(order => 'رقم ' + order.order_number + ' من ' + (order.customer_name || 'زبون')).join('، ');
         alertBox.classList.remove('hidden');
       }
-      if (ownerSoundEnabled) playWaslTone("owner");
+      if (ownerSoundEnabled) playWaslTone("owner", ownerSoundStyle);
     }
     ownerKnownOrderIds = currentIds;
   }
