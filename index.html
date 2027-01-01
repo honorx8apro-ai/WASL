@@ -241,6 +241,19 @@ button:hover:after{left:135%}
 
   <div id="dashboard" class="hidden">
     <div class="notice">أنت داخل لوحة الإدارة. تقدر تتحكم بالطاولات الخاصة بمطعمك.</div>
+    <div id="platformAdminPanel" class="adminbox hidden">
+      <h3>إدارة مطاعم WASL</h3>
+      <p class="muted">هذا القسم خاص بمدير النظام. من هنا تضيف مطعماً جديداً وتنشئ فرعه الأول.</p>
+      <input class="field" id="newRestaurantName" placeholder="اسم المطعم">
+      <input class="field" id="newRestaurantSlug" placeholder="رابط المطعم المختصر (اختياري، مثال: cafe-ali)">
+      <input class="field" id="newBranchName" placeholder="اسم الفرع الأول">
+      <input class="field" id="newRestaurantPhone" type="tel" placeholder="رقم هاتف المطعم (اختياري)">
+      <input class="field" id="newOwnerEmail" type="email" placeholder="بريد صاحب المطعم (إذا كان لديه حساب WASL)">
+      <button onclick="createRestaurantFromAdmin()">إضافة المطعم</button>
+      <p id="platformAdminMessage" class="muted"></p>
+      <div id="platformRestaurantsList"></div>
+    </div>
+
     <div class="row">
       <button onclick="loadTables()">تحديث الطاولات</button>
       <button class="secondary" onclick="logout()">تسجيل خروج</button>
@@ -900,6 +913,39 @@ async function resolveOwnerWorkspace() {
   if (restaurant.slug) restaurantSlug = restaurant.slug;
 }
 
+async function createRestaurantFromAdmin() {
+  const name = $("newRestaurantName").value.trim();
+  const slug = $("newRestaurantSlug").value.trim();
+  const branchName = $("newBranchName").value.trim();
+  const phone = $("newRestaurantPhone").value.trim();
+  const ownerEmail = $("newOwnerEmail").value.trim();
+  const message = $("platformAdminMessage");
+  if (!name || !branchName) {
+    message.textContent = "اكتب اسم المطعم واسم الفرع الأول.";
+    return;
+  }
+  message.textContent = "جاري إنشاء المطعم...";
+  const {data,error} = await db.rpc("admin_create_restaurant", {
+    p_name:name, p_slug:slug, p_branch_name:branchName,
+    p_owner_email:ownerEmail || null, p_phone:phone || null
+  });
+  if (error) {
+    message.textContent = "تعذر إنشاء المطعم: " + error.message;
+    return;
+  }
+  const ownerText = data.owner_linked
+    ? " وتم ربط حساب صاحب المطعم."
+    : ownerEmail
+      ? " المطعم جاهز، لكن البريد غير مرتبط بحساب WASL موجود؛ يحتاج ربط حساب المالك لاحقاً."
+      : " المطعم جاهز؛ اربط حساب صاحبه عند توفره.";
+  message.textContent = "تم إنشاء " + name + " بنجاح. رابط المطعم: ?r=" + data.slug + ownerText;
+  $("newRestaurantName").value = "";
+  $("newRestaurantSlug").value = "";
+  $("newBranchName").value = "";
+  $("newRestaurantPhone").value = "";
+  $("newOwnerEmail").value = "";
+}
+
 async function loadRestaurantDisplayName() {
   const {data,error} = await db.from("restaurants").select("name,slug").eq("id",restaurantId).maybeSingle();
   if (error) { console.warn("تعذر تحميل اسم المطعم:", error.message); return; }
@@ -908,6 +954,9 @@ async function loadRestaurantDisplayName() {
 }
 
 async function showDashboard() {
+  const {data: adminProfile} = await db.from("profiles").select("is_platform_admin").eq("id",currentUser.id).maybeSingle();
+  const isPlatformAdmin = adminProfile?.is_platform_admin === true;
+  $("platformAdminPanel").classList.toggle("hidden", !isPlatformAdmin);
   try {
     await resolveOwnerWorkspace();
   } catch (error) {
