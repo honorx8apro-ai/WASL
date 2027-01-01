@@ -974,16 +974,17 @@ async function createRestaurantFromAdmin() {
   const branchName = $("newBranchName").value.trim();
   const phone = $("newRestaurantPhone").value.trim();
   const ownerEmail = $("newOwnerEmail").value.trim();
+  const businessType = $("newRestaurantType").value;
   const message = $("platformAdminMessage");
   if (!name || !branchName) {
-    message.textContent = "اكتب اسم المطعم واسم الفرع الأول.";
+    message.textContent = "اكتب اسم المكان واسم الفرع الأول.";
     return;
   }
   message.textContent = "جاري إنشاء المطعم...";
   const {data,error} = await db.rpc("admin_create_restaurant", {
     p_name:name, p_slug:slug, p_branch_name:branchName,
     p_owner_email:ownerEmail || null, p_phone:phone || null,
-    p_admin_pin:platformAdminPin
+    p_admin_pin:platformAdminPin, p_business_type:businessType
   });
   if (error) {
     message.textContent = "تعذر إنشاء المطعم: " + error.message;
@@ -996,6 +997,7 @@ async function createRestaurantFromAdmin() {
       : " المطعم جاهز؛ اربط حساب صاحبه عند توفره.";
   message.textContent = "تم إنشاء " + name + " بنجاح. رابط المكان: ?r=" + data.slug + ownerText;
   $("newRestaurantName").value = "";
+  $("newRestaurantType").value = "restaurant";
   $("newRestaurantSlug").value = "";
   $("newBranchName").value = "";
   $("newRestaurantPhone").value = "";
