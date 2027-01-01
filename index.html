@@ -50,6 +50,8 @@ h2{font-size:25px;letter-spacing:.2px}
 .adminbox{background:linear-gradient(145deg,#14213a,#101a2e);border:1px solid #344b70;padding:17px;border-radius:18px;margin:14px 0;box-shadow:0 8px 25px #02081735}
 .tableitem{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding:13px;border-bottom:1px solid var(--line)}
 .ordercard{background:linear-gradient(145deg,#1a2945,#111d33);border:1px solid #3b5279;border-radius:16px;padding:15px;margin:12px 0;box-shadow:0 8px 24px #02081735}
+.ordercard.wasl-new-order{border-color:#42e8ff;box-shadow:0 0 0 1px #42e8ff55,0 0 24px #42e8ff30;animation:waslNewOrderPulse 1.8s ease-in-out 3}
+@keyframes waslNewOrderPulse{0%,100%{box-shadow:0 8px 24px #02081735}50%{box-shadow:0 0 0 2px #42e8ff70,0 0 28px #42e8ff55}}
 .orderhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
 .orderitems{color:var(--muted);line-height:1.9;margin:10px 0}
 .orderstatus{max-width:240px}
@@ -246,7 +248,8 @@ button:hover:after{left:135%}
 
     <div class="adminbox">
       <div class="row" style="justify-content:space-between"><h3>الطلبات الواردة</h3><button class="secondary" onclick="loadOrders()">تحديث الطلبات</button></div>
-      <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا.</p>
+      <p class="muted">تابع طلبات الزبائن وغيّر حالة كل طلب من هنا. يتم تحديث القائمة تلقائياً.</p>
+      <div id="ownerOrderAlert" class="notice hidden" role="status" aria-live="polite"></div>
       <div id="ordersList" class="muted">جاري تحميل الطلبات...</div>
     </div>
 
@@ -293,6 +296,9 @@ let waslServiceWorker = null;
 let waslAudioContext = null;
 let waslPushSubscribed = false;
 let lastNotifiedStatus = null;
+let ownerOrderPoller = null;
+let ownerKnownOrderIds = null;
+let waslNewOrderIds = new Set();
 
 const $ = id => document.getElementById(id);
 
@@ -763,11 +769,16 @@ async function showDashboard() {
   $("loginBox").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
   await Promise.all([loadTables(), loadOrders()]);
+  if (ownerOrderPoller) clearInterval(ownerOrderPoller);
+  ownerOrderPoller = setInterval(() => loadOrders(), 12000);
 }
 
 async function logout() {
   await db.auth.signOut();
   currentUser = null;
+  if (ownerOrderPoller) { clearInterval(ownerOrderPoller); ownerOrderPoller = null; }
+  ownerKnownOrderIds = null;
+  waslNewOrderIds.clear();
   $("dashboard").classList.add("hidden");
   $("loginBox").classList.remove("hidden");
 }
@@ -780,13 +791,30 @@ async function loadOrders() {
   container.textContent = 'جاري تحميل الطلبات...';
   const {data,error} = await db.from('orders').select('id,order_number,customer_name,status,total,created_at,dining_tables(table_number),order_items(item_name,quantity,unit_price)').eq('restaurant_id',restaurantId).order('created_at',{ascending:false}).limit(50);
   if (error) { container.textContent = 'تعذر تحميل الطلبات: ' + error.message; return; }
-  if (!data || !data.length) { container.textContent = 'ماكو طلبات واردة حالياً.'; return; }
-  container.innerHTML = data.map(order => {
+  const orders = data || [];
+  const currentIds = new Set(orders.map(order => order.id));
+  if (ownerKnownOrderIds === null) {
+    ownerKnownOrderIds = currentIds;
+  } else {
+    const arrived = orders.filter(order => !ownerKnownOrderIds.has(order.id));
+    if (arrived.length) {
+      arrived.forEach(order => waslNewOrderIds.add(order.id));
+      const alertBox = $('ownerOrderAlert');
+      if (alertBox) {
+        alertBox.textContent = '🔔 وصل ' + arrived.length + ' طلب جديد! ' + arrived.map(order => 'رقم ' + order.order_number + ' من ' + (order.customer_name || 'زبون')).join('، ');
+        alertBox.classList.remove('hidden');
+      }
+      playWaslTone();
+    }
+    ownerKnownOrderIds = currentIds;
+  }
+  if (!orders.length) { container.textContent = 'ماكو طلبات واردة حالياً.'; return; }
+  container.innerHTML = orders.map(order => {
     const table = Array.isArray(order.dining_tables) ? order.dining_tables[0] : order.dining_tables;
     const items = (order.order_items || []).map(item => escapeHTML(item.item_name) + ' × ' + Number(item.quantity) + ' — ' + (Number(item.unit_price)*Number(item.quantity)).toLocaleString('en-US') + ' د.ع').join('<br>');
     const date = order.created_at ? new Date(order.created_at).toLocaleString('ar-IQ') : '';
     const options = Object.entries(ORDER_STATUSES).map(entry => '<option value="' + entry[0] + '" ' + (order.status===entry[0]?'selected':'') + '>' + entry[1] + '</option>').join('');
-    return '<article class="ordercard"><div class="orderhead"><strong>طلب رقم ' + escapeHTML(order.order_number) + '</strong><span class="pill">' + escapeHTML(ORDER_STATUSES[order.status] || order.status) + '</span></div>' +
+    return '<article class="ordercard ' + (waslNewOrderIds.has(order.id) ? 'wasl-new-order' : '') + '"><div class="orderhead"><strong>طلب رقم ' + escapeHTML(order.order_number) + '</strong><span class="pill">' + escapeHTML(ORDER_STATUSES[order.status] || order.status) + '</span></div>' +
       '<p class="muted">الزبون: ' + escapeHTML(order.customer_name || 'بدون اسم') + ' • الطاولة: ' + escapeHTML(table ? table.table_number : '—') + '</p>' +
       '<div class="orderitems">' + (items || 'لا توجد تفاصيل للأصناف') + '</div>' +
       '<div class="orderhead"><strong class="price">المجموع: ' + Number(order.total).toLocaleString('en-US') + ' د.ع</strong><small>' + escapeHTML(date) + '</small></div>' +
