@@ -1109,8 +1109,8 @@ async function addMenuCategory() {
 async function renameMenuCategory(id) {
   const current = categories.find(category => category.id === id);
   if (!current) return;
-  if (name === null || !name.trim()) return;
   const name = prompt("اسم القسم الجديد:",current.name);
+  if (name === null || !name.trim()) return;
   const {error} = await db.from("menu_categories").update({name:name.trim()}).eq("id",id).eq("restaurant_id",restaurantId);
   if (error) { alert("تعذر تعديل القسم: " + error.message); return; }
   await loadOwnerMenu();
