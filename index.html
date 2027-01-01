@@ -161,7 +161,7 @@ button:hover:after{left:135%}
 <header>
   <div class="logo">WASL<span>.</span> <small>وصل</small></div>
   <div class="row">
-    <button type="button" class="secondary" id="openAdminButton" onclick="window.openAdmin()">إدارة المطعم</button>
+    <button type="button" class="secondary" id="openAdminButton" onclick="document.getElementById('customer').classList.add('hidden');document.getElementById('admin').classList.remove('hidden');document.getElementById('loginBox').classList.remove('hidden');document.getElementById('dashboard').classList.add('hidden')">إدارة المطعم</button>
   </div>
 </header>
 
@@ -228,7 +228,7 @@ button:hover:after{left:135%}
 <section id="admin" class="hidden">
   <div class="row" style="justify-content:space-between">
     <h2>إدارة المطعم</h2>
-    <button class="secondary" onclick="closeAdmin()">رجوع للمنيو</button>
+    <button class="secondary" onclick="document.getElementById('admin').classList.add('hidden');document.getElementById('customer').classList.remove('hidden')">رجوع للمنيو</button>
   </div>
 
   <div id="loginBox" class="adminbox">
