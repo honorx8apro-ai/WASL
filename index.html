@@ -73,6 +73,27 @@ body{
   display:inline-block;
   animation:waslLogoPulse 2.8s ease-in-out infinite;
 }
+.logo{position:relative;isolation:isolate;overflow:hidden;padding:2px 5px;border-radius:8px}
+.logo:after{
+  content:"";
+  position:absolute;
+  z-index:2;
+  top:-35%;
+  bottom:-35%;
+  left:-35%;
+  width:3px;
+  background:linear-gradient(180deg,transparent,#d9ffff 18%,#42e8ff 50%,#8b7cff 82%,transparent);
+  box-shadow:0 0 7px 2px #42e8ff,0 0 18px 5px #42e8ff90;
+  transform:skewX(-18deg);
+  pointer-events:none;
+  animation:waslLogoScanner 3.2s ease-in-out infinite;
+}
+@keyframes waslLogoScanner{
+  0%,12%{left:-35%;opacity:0}
+  20%{opacity:1}
+  78%{left:135%;opacity:1}
+  88%,100%{left:135%;opacity:0}
+}
 @keyframes waslLogoPulse{
   0%,100%{text-shadow:0 0 7px #42e8ff70;filter:brightness(1)}
   50%{text-shadow:0 0 8px #42e8ff,0 0 22px #42e8ff,0 0 34px #8b7cff;filter:brightness(1.35)}
@@ -127,7 +148,7 @@ button:hover:after{left:135%}
   50%{transform:translateY(-3px)}
 }
 @media(prefers-reduced-motion:reduce){
-  body,.logo span,.hero:before,.card,.cart{animation:none!important}
+  body,.logo span,.logo:after,.hero:before,.card,.cart{animation:none!important}
   button:after{display:none}
 }
 
