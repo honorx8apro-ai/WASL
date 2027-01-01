@@ -1282,7 +1282,7 @@ function renderOwnerOrders() {
       '<p class="muted">الزبون: ' + escapeHTML(order.customer_name || 'بدون اسم') + ' • الطاولة: ' + escapeHTML(table ? table.table_number : '—') + '</p>' +
       '<div class="orderitems">' + (items || 'لا توجد تفاصيل للأصناف') + '</div>' +
       '<div class="orderhead"><strong class="price">المجموع: ' + Number(order.total).toLocaleString('en-US') + ' د.ع</strong><small>' + escapeHTML(date) + '</small></div>' +
-      '<div class="row" style="margin-top:12px"><label>حالة الطلب</label><select class="field orderstatus" onchange="updateOrderStatus(\\'' + order.id + '\\',this.value)">' + options + '</select><button type="button" class="secondary" onclick="printOwnerReceipt(\\'' + order.id + '\\')">🖨️ فاتورة الكاشير</button>' + (restaurantBusinessType === "cafe" || restaurantBusinessType === "both" ? '<button type="button" class="secondary" onclick="printShishaTicket(\\'' + order.id + '\\')">💨 وصل تجهيز الأراكيل</button>' : '') + '</div></article>';
+      '<div class="row" style="margin-top:12px"><label>حالة الطلب</label><select class="field orderstatus" onchange="updateOrderStatus(&quot;' + order.id + '&quot;,this.value)">' + options + '</select><button type="button" class="secondary" onclick="printOwnerReceipt(&quot;' + order.id + '&quot;)">🖨️ فاتورة الكاشير</button>' + (restaurantBusinessType === "cafe" || restaurantBusinessType === "both" ? '<button type="button" class="secondary" onclick="printShishaTicket(&quot;' + order.id + '&quot;)">💨 وصل تجهيز الأراكيل</button>' : '') + '</div></article>';
   }).join('');
 }
 
