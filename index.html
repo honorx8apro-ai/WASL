@@ -260,8 +260,14 @@ button:hover:after{left:135%}
     <div id="platformAdminPanel" class="adminbox hidden">
       <h3>إدارة مطاعم WASL</h3>
       <p class="muted">هذا القسم خاص بمدير النظام. من هنا تضيف مطعماً جديداً وتنشئ فرعه الأول.</p>
-      <input class="field" id="newRestaurantName" placeholder="اسم المطعم">
-      <input class="field" id="newRestaurantSlug" placeholder="رابط المطعم المختصر (اختياري، مثال: cafe-ali)">
+      <input class="field" id="newRestaurantName" placeholder="اسم المطعم أو الكوفي">
+      <label for="newRestaurantType" class="muted">نوع النشاط</label>
+      <select class="field" id="newRestaurantType">
+        <option value="restaurant">مطعم</option>
+        <option value="cafe">كوفي شوب</option>
+        <option value="both">مطعم وكوفي</option>
+      </select>
+      <input class="field" id="newRestaurantSlug" placeholder="رابط المكان المختصر (اختياري، مثال: cafe-ali)">
       <input class="field" id="newBranchName" placeholder="اسم الفرع الأول">
       <input class="field" id="newRestaurantPhone" type="tel" placeholder="رقم هاتف المطعم (اختياري)">
       <input class="field" id="newOwnerEmail" type="email" placeholder="بريد صاحب المطعم (إذا كان لديه حساب WASL)">
@@ -988,7 +994,7 @@ async function createRestaurantFromAdmin() {
     : ownerEmail
       ? " المطعم جاهز، لكن البريد غير مرتبط بحساب WASL موجود؛ يحتاج ربط حساب المالك لاحقاً."
       : " المطعم جاهز؛ اربط حساب صاحبه عند توفره.";
-  message.textContent = "تم إنشاء " + name + " بنجاح. رابط المطعم: ?r=" + data.slug + ownerText;
+  message.textContent = "تم إنشاء " + name + " بنجاح. رابط المكان: ?r=" + data.slug + ownerText;
   $("newRestaurantName").value = "";
   $("newRestaurantSlug").value = "";
   $("newBranchName").value = "";
