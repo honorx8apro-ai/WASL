@@ -954,9 +954,27 @@ async function loadRestaurantDisplayName() {
 }
 
 async function showDashboard() {
-  const {data: adminProfile} = await db.from("profiles").select("is_platform_admin").eq("id",currentUser.id).maybeSingle();
+  const {data: adminProfile, error: adminProfileError} = await db.from("profiles").select("is_platform_admin").eq("id",currentUser.id).maybeSingle();
+  if (adminProfileError) {
+    $("loginMessage").textContent = "تعذر التحقق من صلاحيات الحساب: " + adminProfileError.message;
+    return;
+  }
   const isPlatformAdmin = adminProfile?.is_platform_admin === true;
   $("platformAdminPanel").classList.toggle("hidden", !isPlatformAdmin);
+
+  // Platform admins manage restaurants independently; they do not need to belong to a restaurant.
+  if (isPlatformAdmin) {
+    if (ownerOrderPoller) { clearInterval(ownerOrderPoller); ownerOrderPoller = null; }
+    $("loginBox").classList.add("hidden");
+    $("dashboard").classList.remove("hidden");
+    Array.from($("dashboard").children).forEach((element) => {
+      if (element.id !== "platformAdminPanel" && !element.classList.contains("notice")) {
+        element.classList.add("hidden");
+      }
+    });
+    return;
+  }
+
   try {
     await resolveOwnerWorkspace();
   } catch (error) {
@@ -968,6 +986,7 @@ async function showDashboard() {
 
   $("loginBox").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
+  Array.from($("dashboard").children).forEach((element) => element.classList.remove("hidden"));
   await Promise.all([loadTables(), loadOrders(), loadRestaurantDisplayName()]);
   if (ownerOrderPoller) clearInterval(ownerOrderPoller);
   ownerOrderPoller = setInterval(() => loadOrders(), 12000);
