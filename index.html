@@ -266,10 +266,7 @@ button:hover:after{left:135%}
         <button id="ownerSoundBtn" onclick="enableOwnerSound()">تفعيل الصوت وتجربته</button>
         <p style="margin:12px 0 7px"><strong>اختار نغمة صاحب المطعم واسمعها:</strong></p>
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          <button class="secondary" id="ownerToneBell" onclick="chooseOwnerTone('bell')">١. جرس كلاسيكي ▶</button>
-          <button class="secondary" id="ownerToneRadar" onclick="chooseOwnerTone('radar')">٢. رادار ▶</button>
-          <button class="secondary" id="ownerToneDigital" onclick="chooseOwnerTone('digital')">٣. رقمي ▶</button>
-          <button class="secondary" id="ownerToneUrgent" onclick="chooseOwnerTone('urgent')">٤. تنبيه سريع ▶</button>
+          <button class="secondary" id="ownerToneBell" onclick="chooseOwnerTone('bell')">🔔 الجرس الكلاسيكي ▶</button>
         </div>
         <small class="muted">اضغط أي نغمة حتى تسمعها، وسيتم اعتماد اختيارك لتنبيهات الطلبات.</small>
       </div>
@@ -323,7 +320,7 @@ let lastNotifiedStatus = null;
 let ownerOrderPoller = null;
 let ownerKnownOrderIds = null;
 let ownerSoundEnabled = false;
-let ownerSoundStyle = localStorage.getItem("waslOwnerSoundStyle") || "bell";
+let ownerSoundStyle = "bell";
 let waslNewOrderIds = new Set();
 
 const $ = id => document.getElementById(id);
@@ -711,13 +708,8 @@ async function notifyGuestStatus(order, labels) {
 }
 
 function chooseOwnerTone(style) {
-  if (!["bell","radar","digital","urgent"].includes(style)) return;
-  ownerSoundStyle = style;
-  try { localStorage.setItem("waslOwnerSoundStyle", style); } catch (_) {}
-  ["bell","radar","digital","urgent"].forEach(key => {
-    const button = $("ownerTone" + key.charAt(0).toUpperCase() + key.slice(1));
-    if (button) button.classList.toggle("selected", key === style);
-  });
+  if (style !== "bell") return;
+  ownerSoundStyle = "bell";
   const info = $("ownerSoundInfo");
   if (info) info.textContent = "جاري تجربة النغمة المختارة...";
   playWaslTone("owner", style);
@@ -757,12 +749,9 @@ async function playWaslTone(profile = "customer", selectedStyle = ownerSoundStyl
     // Owner sound choices are independent from the customer's original WASL chime.
     const ownerTone = profile === "owner";
     const ownerPatterns = {
-      bell: [{f:880,t:0,d:0.42},{f:1175,t:0.08,d:0.48},{f:880,t:0.62,d:0.42}],
-      radar: [{f:587,t:0,d:0.16},{f:440,t:0.20,d:0.16},{f:587,t:0.52,d:0.16},{f:784,t:0.73,d:0.34}],
-      digital: [{f:660,t:0,d:0.12},{f:880,t:0.14,d:0.12},{f:1109,t:0.28,d:0.12},{f:1320,t:0.42,d:0.30}],
-      urgent: [{f:740,t:0,d:0.11},{f:740,t:0.18,d:0.11},{f:988,t:0.36,d:0.11},{f:740,t:0.54,d:0.11},{f:1175,t:0.72,d:0.34}]
+      bell: [{f:880,t:0,d:0.42},{f:1175,t:0.08,d:0.48},{f:880,t:0.62,d:0.42}]
     };
-    const notes = ownerTone ? (ownerPatterns[selectedStyle] || ownerPatterns.radar) : [
+    const notes = ownerTone ? ownerPatterns.bell : [
       {f:784, t:0, d:0.22},
       {f:988, t:0.19, d:0.22},
       {f:1175, t:0.38, d:0.34},
@@ -773,7 +762,7 @@ async function playWaslTone(profile = "customer", selectedStyle = ownerSoundStyl
       const osc = audio.createOscillator();
       const gain = audio.createGain();
       const startAt = audio.currentTime + note.t;
-      osc.type = ownerTone ? (selectedStyle === "bell" ? "sine" : selectedStyle === "digital" ? "square" : "triangle") : "triangle";
+      osc.type = ownerTone ? "sine" : "triangle";
       osc.frequency.setValueAtTime(note.f, startAt);
       gain.gain.setValueAtTime(0.0001, startAt);
       gain.gain.exponentialRampToValueAtTime(0.42, startAt + 0.025);
