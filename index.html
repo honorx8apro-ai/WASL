@@ -303,7 +303,7 @@ async function showCart() {
       alert("تعذر التحقق من رقم الطاولة. حاول مرة ثانية.");
       return;
     }
-    if (!data || !tableData || !tableData.length) {
+    if (!tableData || !tableData.length) {
       alert("رقم الطاولة غير موجود. تأكد من الرقم أو اسأل موظف المطعم.");
       $("guestTableNumber").focus();
       return;
